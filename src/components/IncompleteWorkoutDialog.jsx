@@ -1,8 +1,13 @@
 import { createPortal } from 'react-dom';
+import useModalClose from './useModalClose.js';
 
-export default function IncompleteWorkoutDialog({ incompleteCount, onFinishAsIs, onAutoFill, onGoBack }) {
+export default function IncompleteWorkoutDialog({ incompleteCount, onFinishAsIs: finishAsIs, onAutoFill: autoFill, onGoBack: goBack }) {
+  const [closing, closeWith] = useModalClose();
+  const onFinishAsIs = closeWith(finishAsIs);
+  const onAutoFill = closeWith(autoFill);
+  const onGoBack = closeWith(goBack);
   return createPortal(
-    <div className="confirm-overlay" onClick={onGoBack}>
+    <div className={`confirm-overlay${closing ? ' is-closing' : ''}`} onClick={onGoBack}>
       <div
         className="confirm-content"
         onClick={e => e.stopPropagation()}

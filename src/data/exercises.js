@@ -112,4 +112,10 @@ export const MUSCLE_GROUPS = [
   'Quads', 'Hamstrings', 'Calves', 'Core'
 ];
 
+// Custom exercises can target several groups (`muscleGroups`); `muscleGroup`
+// always holds the first one so older code and data keep working.
+export function muscleGroupsOf(ex) {
+  return ex.muscleGroups?.length ? ex.muscleGroups : [ex.muscleGroup];
+}
+
 export default exercises;

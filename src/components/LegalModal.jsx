@@ -1,12 +1,15 @@
 import { createPortal } from 'react-dom';
 import { TERMS, PRIVACY, LEGAL_UPDATED } from '../data/legal.js';
+import useModalClose from './useModalClose.js';
 
-export default function LegalModal({ doc, onClose }) {
+export default function LegalModal({ doc, onClose: closeNow }) {
+  const [closing, closeWith] = useModalClose();
+  const onClose = closeWith(closeNow);
   const sections = doc === 'privacy' ? PRIVACY : TERMS;
   const title = doc === 'privacy' ? 'Privacy Policy' : 'Terms of Service';
 
   return createPortal(
-    <div className="modal-overlay" onClick={onClose}>
+    <div className={`modal-overlay${closing ? ' is-closing' : ''}`} onClick={onClose}>
       <div
         className="modal-content"
         onClick={e => e.stopPropagation()}

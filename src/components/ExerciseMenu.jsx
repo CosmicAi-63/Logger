@@ -1,9 +1,11 @@
-import { useState, useContext } from 'react';
+import { useState, useContext, useMemo } from 'react';
+import useModalClose from './useModalClose.js';
 import { createPortal } from 'react-dom';
 import { AppContext } from '../App.jsx';
 import { getExercises } from '../data/db.js';
 import ExercisePicker from './ExercisePicker.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
+import { formatTimer } from '../utils/helpers.js';
 
 const BAR_TYPES = [
   { value: null, label: 'None (0 lb)' },
@@ -14,8 +16,10 @@ const BAR_TYPES = [
   { value: 'heavy_75', label: 'Heavy Bar (75 lb)' },
 ];
 
-export default function ExerciseMenu({ exercise, settings, onClose, onMove, onUpdateExercise, onReplace, onRemove, onCreateSuperset }) {
+export default function ExerciseMenu({ exercise, settings, onClose: closeNow, onMove, onUpdateExercise, onReplace, onRemove, onCreateSuperset }) {
   const { activeWorkout } = useContext(AppContext);
+  const [closing, closeWith] = useModalClose();
+  const onClose = useMemo(() => closeWith(closeNow), [closeWith, closeNow]);
   const [subMenu, setSubMenu] = useState(null);
   const [noteText, setNoteText] = useState('');
   const [noteType, setNoteType] = useState('regular');
@@ -48,28 +52,26 @@ export default function ExerciseMenu({ exercise, settings, onClose, onMove, onUp
           }
         }},
         { label: 'Create Superset', icon: '↔', action: () => setSubMenu('superset') },
-        { label: 'Remove Exercise', icon: '✕', color: 'var(--red)', action: () => setShowRemoveConfirm(true) },
       ],
     },
     {
-      group: 'Notes',
+      group: 'Settings',
       items: [
         { label: 'Add Note', icon: '✎', action: () => { setNoteType('regular'); setSubMenu('note'); } },
-        { label: 'Add Sticky Note', icon: '◈', action: () => { setNoteType('sticky'); setSubMenu('note'); } },
+        { label: `Rest Timer · ${formatTimer(exercise.restTimerSeconds || settings.defaultRestTimerSeconds)}`, icon: '⏱', action: () => setSubMenu('restTimer') },
+        { label: `Weight & Bar · ${exercise.weightUnit || settings.defaultWeightUnit}`, icon: '⚖', action: () => setSubMenu('unit') },
       ],
     },
     {
-      group: 'Preferences',
+      group: 'Danger',
       items: [
-        { label: `Weight: ${exercise.weightUnit || settings.defaultWeightUnit}`, icon: '⚖', action: () => setSubMenu('unit') },
-        { label: 'Bar Type', icon: '≡', action: () => setSubMenu('barType') },
-        { label: 'Rest Timer', icon: '⏱', action: () => setSubMenu('restTimer') },
+        { label: 'Remove Exercise', icon: '✕', color: 'var(--red)', action: () => setShowRemoveConfirm(true) },
       ],
     },
   ];
 
   return createPortal(
-    <div className="modal-overlay" onClick={onClose}>
+    <div className={`modal-overlay${closing ? ' is-closing' : ''}`} onClick={onClose}>
       <div className="modal-content" onClick={e => e.stopPropagation()}>
         <div style={{
           display: 'flex',
@@ -98,10 +100,7 @@ export default function ExerciseMenu({ exercise, settings, onClose, onMove, onUp
         {!subMenu && (
           <div>
             {menuItems.map(group => (
-              <div key={group.group}>
-                <div className="label" style={{ padding: '12px 0 4px' }}>
-                  {group.group}
-                </div>
+              <div key={group.group} style={{ marginBottom: 16 }}>
                 {group.items.map(item => (
                   <button
                     key={item.label}
@@ -133,9 +132,32 @@ export default function ExerciseMenu({ exercise, settings, onClose, onMove, onUp
         {/* Note Sub-menu */}
         {subMenu === 'note' && (
           <div>
-            <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 12 }}>
-              {noteType === 'sticky' ? 'This note will appear on all future workouts.' : 'This note will appear on the next workout only.'}
-            </div>
+            <button
+              onClick={() => setNoteType(noteType === 'sticky' ? 'regular' : 'sticky')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                minHeight: 44,
+                marginBottom: 8,
+                fontSize: 13,
+                color: noteType === 'sticky' ? 'var(--text)' : 'var(--text-secondary)',
+                textAlign: 'left',
+              }}
+            >
+              <span style={{
+                width: 18,
+                height: 18,
+                flexShrink: 0,
+                border: `1px solid ${noteType === 'sticky' ? 'var(--accent)' : 'var(--border)'}`,
+                background: noteType === 'sticky' ? 'var(--accent)' : 'transparent',
+                color: 'var(--accent-text)',
+                fontSize: 12,
+                lineHeight: '16px',
+                textAlign: 'center',
+              }}>{noteType === 'sticky' ? '✓' : ''}</span>
+              {noteType === 'sticky' ? 'Show on every future workout' : 'Show on next workout only — tap to keep it on every workout'}
+            </button>
             <textarea
               value={noteText}
               onChange={e => setNoteText(e.target.value)}
@@ -179,11 +201,13 @@ export default function ExerciseMenu({ exercise, settings, onClose, onMove, onUp
 
         {/* Weight Unit Sub-menu */}
         {subMenu === 'unit' && (
-          <div style={{ borderTop: '1px solid var(--border)' }}>
+          <div>
+            <div className="label" style={{ padding: '4px 0' }}>Weight Unit</div>
+            <div style={{ borderTop: '1px solid var(--border)', marginBottom: 20 }}>
             {['lbs', 'kg'].map(unit => (
               <button
                 key={unit}
-                onClick={() => onUpdateExercise({ weightUnit: unit })}
+                onClick={() => onUpdateExercise({ weightUnit: unit }, { keepOpen: true })}
                 style={{
                   display: 'block',
                   width: '100%',
@@ -201,16 +225,13 @@ export default function ExerciseMenu({ exercise, settings, onClose, onMove, onUp
                 {(exercise.weightUnit || settings.defaultWeightUnit) === unit && ' ✓'}
               </button>
             ))}
-          </div>
-        )}
-
-        {/* Bar Type Sub-menu */}
-        {subMenu === 'barType' && (
-          <div style={{ borderTop: '1px solid var(--border)' }}>
+            </div>
+            <div className="label" style={{ padding: '4px 0' }}>Bar Type</div>
+            <div style={{ borderTop: '1px solid var(--border)' }}>
             {BAR_TYPES.map(bt => (
               <button
                 key={bt.label}
-                onClick={() => onUpdateExercise({ barType: bt.value })}
+                onClick={() => onUpdateExercise({ barType: bt.value }, { keepOpen: true })}
                 style={{
                   display: 'block',
                   width: '100%',
@@ -226,6 +247,7 @@ export default function ExerciseMenu({ exercise, settings, onClose, onMove, onUp
                 {exercise.barType === bt.value && ' ✓'}
               </button>
             ))}
+            </div>
           </div>
         )}
 

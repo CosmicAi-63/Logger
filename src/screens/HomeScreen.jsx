@@ -1,22 +1,20 @@
-import { useState, useContext, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, useContext } from 'react';
 import { AppContext } from '../App.jsx';
-import { getTemplates, getWorkouts, getExercises, saveTemplate, deleteTemplate } from '../data/db.js';
+import { getTemplates, getWorkouts, getExercises, deleteTemplate } from '../data/db.js';
 import { generateId, formatRelativeTime, formatDate } from '../utils/helpers.js';
 import { shareTemplate, shareAllTemplates } from '../utils/share.js';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import Sheet from '../components/Sheet.jsx';
 
 export default function HomeScreen() {
   const { startWorkout, startQuickWorkout, setEditingTemplate, setViewingWorkout, setEditingWorkout, forceUpdate } = useContext(AppContext);
   const [showNewMenu, setShowNewMenu] = useState(false);
   const [confirmStart, setConfirmStart] = useState(null);
   const [menuTemplate, setMenuTemplate] = useState(null);
-  const [renameTemplate, setRenameTemplate] = useState(null);
-  const [renameValue, setRenameValue] = useState('');
+  const [showTemplatesMenu, setShowTemplatesMenu] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(true);
   const [menuWorkout, setMenuWorkout] = useState(null);
-  const renameInputRef = useRef(null);
 
   const allExercises = getExercises();
   const getExName = (id) => allExercises.find(e => e.id === id)?.name || 'Unknown';
@@ -51,14 +49,6 @@ export default function HomeScreen() {
 
   const totalWorkouts = workouts.length;
 
-  const handleRename = () => {
-    if (!renameTemplate) return;
-    const updated = { ...renameTemplate, name: renameValue || 'Untitled' };
-    saveTemplate(updated);
-    setRenameTemplate(null);
-    forceUpdate();
-  };
-
   const handleDelete = () => {
     if (!deleteConfirm) return;
     deleteTemplate(deleteConfirm.id);
@@ -69,7 +59,7 @@ export default function HomeScreen() {
   return (
     <div className="screen">
       {/* Hero */}
-      <div style={{ marginBottom: 40, paddingTop: 12 }}>
+      <div style={{ marginBottom: 32, paddingTop: 12 }}>
         <h1 style={{
           fontSize: 44,
           fontWeight: 800,
@@ -81,28 +71,11 @@ export default function HomeScreen() {
             Logger
           </span>
         </h1>
-      </div>
-
-      {/* Sessions Stat */}
-      <div style={{
-        background: 'var(--surface)',
-        border: '1px solid var(--border)',
-        padding: '20px 16px',
-        marginBottom: 32,
-      }}>
-        <div className="label" style={{ margin: 0 }}>
-          Sessions Completed
-        </div>
-        <div style={{
-          fontSize: 28,
-          fontWeight: 800,
-          letterSpacing: '-0.02em',
-          lineHeight: 1,
-          fontVariantNumeric: 'tabular-nums',
-          marginTop: 8,
-        }}>
-          {totalWorkouts}
-        </div>
+        {totalWorkouts > 0 && (
+          <div className="label" style={{ margin: 0 }}>
+            {totalWorkouts} session{totalWorkouts !== 1 ? 's' : ''} logged
+          </div>
+        )}
       </div>
 
       {/* Templates */}
@@ -117,7 +90,8 @@ export default function HomeScreen() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {templates.length > 0 && (
               <button
-                onClick={() => shareAllTemplates(templates)}
+                onClick={() => setShowTemplatesMenu(true)}
+                aria-label="Template options"
                 style={{
                   width: 44,
                   height: 44,
@@ -203,31 +177,13 @@ export default function HomeScreen() {
                     <span>{t.exercises.length} exercise{t.exercises.length !== 1 ? 's' : ''}</span>
                   )}
                 </div>
-                {/* Arrow indicator — decorative only */}
-                <div style={{
-                  position: 'absolute',
-                  bottom: 12,
-                  right: 12,
-                  width: 28,
-                  height: 28,
-                  borderRadius: '50%',
-                  background: 'var(--ghost)',
-                  border: '1px solid var(--border)',
-                  color: 'var(--text)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 14,
-                  pointerEvents: 'none',
-                }}>
-                  &rsaquo;
-                </div>
                 {/* Menu button */}
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
                     setMenuTemplate(t);
                   }}
+                  aria-label={`${t.name || 'Template'} options`}
                   style={{
                     position: 'absolute',
                     top: 2,
@@ -324,10 +280,10 @@ export default function HomeScreen() {
                       {formatDate(w.completedAt)} · {w.exercises.length} exercise{w.exercises.length !== 1 ? 's' : ''}
                     </div>
                   </div>
-                  <span style={{ color: 'var(--text-muted)', fontSize: 16 }}>&rsaquo;</span>
                 </button>
                 <button
                   onClick={() => setMenuWorkout(w)}
+                  aria-label="Workout options"
                   style={{
                     width: 44,
                     height: 44,
@@ -362,9 +318,8 @@ export default function HomeScreen() {
         />
       )}
 
-      {menuTemplate && createPortal(
-        <div className="modal-overlay" onClick={() => setMenuTemplate(null)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()}>
+      {menuTemplate && (
+        <Sheet onClose={() => setMenuTemplate(null)}>{close => (<>
             <div style={{
               display: 'flex',
               justifyContent: 'space-between',
@@ -379,7 +334,7 @@ export default function HomeScreen() {
               }}>
                 {menuTemplate.name || 'Untitled Template'}
               </h3>
-              <button onClick={() => setMenuTemplate(null)} style={{
+              <button onClick={close} style={{
                 color: 'var(--text-muted)',
                 fontSize: 28,
                 lineHeight: 1,
@@ -402,18 +357,6 @@ export default function HomeScreen() {
             <button
               onClick={() => {
                 const t = menuTemplate;
-                setRenameValue(t.name || '');
-                setRenameTemplate(t);
-                setMenuTemplate(null);
-                setTimeout(() => renameInputRef.current?.focus(), 100);
-              }}
-              style={MENU_ITEM_STYLE}
-            >
-              <span style={{ fontSize: 16 }}>Aa</span> Rename
-            </button>
-            <button
-              onClick={() => {
-                const t = menuTemplate;
                 setMenuTemplate(null);
                 shareTemplate(t);
               }}
@@ -431,71 +374,49 @@ export default function HomeScreen() {
             >
               <span style={{ fontSize: 16 }}>&#x2715;</span> Delete
             </button>
-          </div>
-        </div>,
-        document.body
+        </>)}</Sheet>
       )}
 
-      {renameTemplate && createPortal(
-        <div className="modal-overlay" onClick={() => setRenameTemplate(null)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ padding: 24 }}>
-            <h3 style={{
-              fontSize: 14,
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.06em',
+      {showTemplatesMenu && (
+        <Sheet onClose={() => setShowTemplatesMenu(false)}>{close => (<>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
               marginBottom: 16,
             }}>
-              Rename Template
-            </h3>
-            <input
-              ref={renameInputRef}
-              type="text"
-              value={renameValue}
-              onChange={e => setRenameValue(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') handleRename(); }}
-              placeholder="Template name"
-              style={{
-                width: '100%',
-                padding: '12px',
-                fontSize: 15,
-                fontWeight: 600,
-                background: 'var(--bg)',
-                border: '1px solid var(--border)',
-                color: 'var(--text)',
-                marginBottom: 20,
-                outline: 'none',
-              }}
-            />
-            <div style={{ display: 'flex', gap: 12 }}>
-              <button
-                className="btn"
-                onClick={() => setRenameTemplate(null)}
-                style={{
-                  flex: 1,
-                  background: 'transparent',
-                  border: '1px solid var(--border)',
-                  color: 'var(--text)',
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                className="btn btn-primary"
-                onClick={handleRename}
-                style={{ flex: 1 }}
-              >
-                Save
+              <h3 style={{
+                fontSize: 14,
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+              }}>
+                Templates
+              </h3>
+              <button onClick={close} aria-label="Close" style={{
+                color: 'var(--text-muted)',
+                fontSize: 28,
+                lineHeight: 1,
+                width: 44,
+                height: 44,
+              }}>
+                &times;
               </button>
             </div>
-          </div>
-        </div>,
-        document.body
+            <button
+              onClick={() => {
+                setShowTemplatesMenu(false);
+                shareAllTemplates(templates);
+              }}
+              style={{ ...MENU_ITEM_STYLE, borderBottom: 'none' }}
+            >
+              <span style={{ fontSize: 16 }}>&#x2197;</span> Share All Templates
+            </button>
+        </>)}</Sheet>
       )}
 
-      {menuWorkout && createPortal(
-        <div className="modal-overlay" onClick={() => setMenuWorkout(null)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()}>
+      {menuWorkout && (
+        <Sheet onClose={() => setMenuWorkout(null)}>{close => (<>
             <div style={{
               display: 'flex',
               justifyContent: 'space-between',
@@ -510,7 +431,7 @@ export default function HomeScreen() {
               }}>
                 {menuWorkout.templateName || 'Workout'}
               </h3>
-              <button onClick={() => setMenuWorkout(null)} style={{
+              <button onClick={close} style={{
                 color: 'var(--text-muted)',
                 fontSize: 28,
                 lineHeight: 1,
@@ -540,9 +461,7 @@ export default function HomeScreen() {
             >
               <span style={{ fontSize: 16 }}>&#x2192;</span> View Details
             </button>
-          </div>
-        </div>,
-        document.body
+        </>)}</Sheet>
       )}
 
       {deleteConfirm && (
@@ -556,9 +475,8 @@ export default function HomeScreen() {
         />
       )}
 
-      {showNewMenu && createPortal(
-        <div className="modal-overlay" onClick={() => setShowNewMenu(false)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()}>
+      {showNewMenu && (
+        <Sheet onClose={() => setShowNewMenu(false)}>{close => (<>
             <div style={{
               display: 'flex',
               justifyContent: 'space-between',
@@ -573,7 +491,7 @@ export default function HomeScreen() {
               }}>
                 New Workout
               </h3>
-              <button onClick={() => setShowNewMenu(false)} style={{
+              <button onClick={close} style={{
                 color: 'var(--text-muted)',
                 fontSize: 28,
                 lineHeight: 1,
@@ -601,9 +519,7 @@ export default function HomeScreen() {
             >
               <span style={{ fontSize: 16 }}>&#x26A1;</span> Quick Workout
             </button>
-          </div>
-        </div>,
-        document.body
+        </>)}</Sheet>
       )}
     </div>
   );

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { getExercises } from '../data/db.js';
 import ExercisePicker from '../components/ExercisePicker.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import useModalClose from '../components/useModalClose.js';
 
 export default function TemplateEditor({ template, onSave, onDelete, onCancel }) {
   const [name, setName] = useState(template.name);
@@ -287,6 +288,7 @@ export default function TemplateEditor({ template, onSave, onDelete, onCancel })
 
       {showPicker && (
         <ExercisePicker
+          multiple
           onSelect={addExercise}
           onClose={() => setShowPicker(false)}
           excludeIds={exercises.map(e => e.exerciseId)}
@@ -370,9 +372,11 @@ const MENU_ITEM_STYLE = {
   fontWeight: 600,
 };
 
-function TemplateExerciseMenu({ exercise, exerciseIdx, exerciseCount, getExName, onClose, onRemove, onReplace, onMoveUp, onMoveDown }) {
+function TemplateExerciseMenu({ exercise, exerciseIdx, exerciseCount, getExName, onClose: closeNow, onRemove, onReplace, onMoveUp, onMoveDown }) {
+  const [closing, closeWith] = useModalClose();
+  const onClose = closeWith(closeNow);
   return createPortal(
-    <div className="modal-overlay" onClick={onClose}>
+    <div className={`modal-overlay${closing ? ' is-closing' : ''}`} onClick={onClose}>
       <div className="modal-content" onClick={e => e.stopPropagation()}>
         <div style={{
           display: 'flex',

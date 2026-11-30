@@ -13,6 +13,7 @@ export default function SettingsScreen() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [showInstructions, setShowInstructions] = useState(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [recovering, setRecovering] = useState(false);
   const [recoverResult, setRecoverResult] = useState(null);
   const [feedbackText, setFeedbackText] = useState('');
@@ -251,6 +252,31 @@ export default function SettingsScreen() {
         >
           Import Training Data
         </button>
+      </div>
+
+      {/* More — rarely used tools */}
+      <div style={{ borderTop: '1px solid var(--border)', marginBottom: 24 }}>
+        <button
+          onClick={() => setMoreOpen(o => !o)}
+          aria-expanded={moreOpen}
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            width: '100%',
+            minHeight: 52,
+          }}
+        >
+          <span className="label" style={{ margin: 0 }}>More</span>
+          <span style={{
+            color: 'var(--text-muted)',
+            fontSize: 18,
+            lineHeight: 1,
+            transition: 'transform 0.2s',
+            transform: moreOpen ? 'rotate(180deg)' : 'none',
+          }}>&#x25BE;</span>
+        </button>
+        {moreOpen && (<>
         <button
           onClick={async () => {
             setRecovering(true);
@@ -295,14 +321,9 @@ export default function SettingsScreen() {
             {recoverResult}
           </div>
         )}
-      </div>
 
-      {/* Feedback */}
-      <div style={{
-        borderTop: '1px solid var(--border)',
-        padding: '20px 0',
-        marginBottom: 24,
-      }}>
+        {/* Feedback */}
+        <div style={{ marginTop: 24 }}>
         <div className="label" style={{ marginBottom: 14 }}>Feedback</div>
         <textarea
           value={feedbackText}
@@ -364,6 +385,8 @@ export default function SettingsScreen() {
             {feedbackStatus === 'sent' ? 'Feedback sent' : 'Could not send — try again'}
           </div>
         )}
+        </div>
+        </>)}
       </div>
 
       <div style={{

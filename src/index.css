@@ -18,6 +18,9 @@
   --green-dim: rgba(0, 230, 118, 0.04);
   --shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
   --nav-height: 56px;
+  /* Safe area: the notch / Dynamic Island on top, the home bar below.
+     Every full-screen surface and popup pads by these, never by raw env(). */
+  --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --font-serif: "Playfair Display", Georgia, serif;
 }
@@ -77,7 +80,7 @@ a {
 
 .screen {
   padding: 16px;
-  padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
+  padding-top: calc(var(--safe-top) + 16px);
   padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 24px);
   min-height: 100dvh;
   overflow-y: auto;
@@ -92,7 +95,7 @@ a {
 }
 
 .safe-area-top {
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--safe-top);
 }
 
 .section-header {
@@ -185,7 +188,9 @@ a {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  animation: fadeIn 0.2s ease-out;
+  /* A sheet can never grow up under the notch. */
+  padding-top: calc(var(--safe-top) + 12px);
+  animation: fadeIn var(--modal-open-dur) var(--modal-ease);
 }
 
 .modal-content {
@@ -195,9 +200,8 @@ a {
   padding-bottom: calc(24px + var(--safe-bottom));
   width: 100%;
   max-width: 500px;
-  max-height: 85dvh;
+  max-height: min(85dvh, 100%);
   overflow-y: auto;
-  animation: slideUp 0.25s ease-out;
   border-top: 1px solid var(--border);
 }
 
@@ -219,7 +223,8 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: fadeIn 0.2s ease-out;
+  padding: calc(var(--safe-top) + 24px) 0 calc(var(--safe-bottom) + 24px);
+  animation: fadeIn var(--modal-open-dur) var(--modal-ease);
 }
 
 .confirm-content {
@@ -228,7 +233,66 @@ a {
   padding: 24px;
   width: calc(100% - 48px);
   max-width: 340px;
-  animation: confirmPop 0.2s ease-out;
+}
+
+/* ── Modal open / close (transitions.dev) ──
+   Every centered popup scales up from --modal-scale on open and dips back
+   on close. Add .is-closing to the overlay, then unmount after
+   --modal-close-dur (see useModalClose.js). */
+:root {
+  --modal-open-dur: 250ms;
+  --modal-close-dur: 150ms;
+  --modal-scale: 0.96;
+  --modal-scale-close: 0.96;
+  --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.confirm-content,
+.eh-card,
+.modal-content {
+  transform-origin: center;
+  animation: modalOpen var(--modal-open-dur) var(--modal-ease) both;
+  will-change: transform, opacity;
+}
+/* Sheets sit on the bottom edge, so they scale from it instead of their centre. */
+.modal-content { transform-origin: bottom center; }
+.confirm-overlay.is-closing,
+.eh-overlay.is-closing,
+.modal-overlay.is-closing {
+  pointer-events: none;
+  animation: modalFadeOut var(--modal-close-dur) var(--modal-ease) forwards;
+}
+.confirm-overlay.is-closing .confirm-content,
+.eh-overlay.is-closing .eh-card,
+.modal-overlay.is-closing > .modal-content {
+  animation: modalClose var(--modal-close-dur) var(--modal-ease) forwards;
+}
+
+/* Popups: no text selection or long-press callout, except in text fields. */
+.confirm-overlay, .eh-overlay, .modal-overlay {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.confirm-overlay :is(input, textarea),
+.eh-overlay :is(input, textarea),
+.modal-overlay :is(input, textarea) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+@keyframes modalOpen {
+  from { transform: scale(var(--modal-scale)); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes modalClose {
+  from { transform: scale(1); opacity: 1; }
+  to { transform: scale(var(--modal-scale-close)); opacity: 0; }
+}
+@keyframes modalFadeOut { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .confirm-overlay, .confirm-content, .eh-overlay, .eh-card,
+  .modal-overlay, .modal-content { animation: none !important; }
+  .confirm-overlay.is-closing, .eh-overlay.is-closing, .modal-overlay.is-closing { opacity: 0; }
 }
 
 @keyframes confirmPop {
@@ -319,4 +383,514 @@ a {
 .serif-italic {
   font-family: var(--font-serif);
   font-style: italic;
+}
+
+/* Move exercise overlay */
+.move-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  animation: fadeIn 0.2s ease-out;
+  transition: background-color 0.26s ease-out;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.move-overlay.closing {
+  background-color: transparent;
+  pointer-events: none;
+}
+
+.move-overlay.closing .move-header {
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+
+.move-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-left: 16px;
+  padding-right: 4px;
+  min-height: 56px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.move-cancel {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+
+.move-list {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px;
+}
+
+.move-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  touch-action: none;
+  cursor: grab;
+  transition: transform var(--reorder-shift) var(--reorder-ease), opacity 0.26s ease-out;
+  will-change: transform;
+}
+
+.move-name {
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.move-handle {
+  width: 44px;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 18px;
+  color: var(--text-muted);
+}
+
+/* Reorder motion (transitions.dev "To-do reorder"): the held row tracks the
+   finger 1:1, lifted with a slight scale and tilt; the rows it passes shift
+   exactly one slot; on release it lands in its slot before the order commits. */
+:root {
+  --reorder-shift: 220ms;
+  --reorder-lift-dur: 180ms;
+  --reorder-drop: 260ms;
+  --reorder-lift: 1.02;
+  --reorder-tilt: 0.6deg;
+  --reorder-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.move-row.move-lifted {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  border-bottom: none;
+  z-index: 151;
+  transition: none;
+  cursor: grabbing;
+  pointer-events: none;
+}
+.move-row.move-lifted.is-settling {
+  transition: transform var(--reorder-drop) var(--reorder-ease);
+}
+
+.move-lifted-inner {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 12px;
+  margin-left: -12px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border), var(--shadow);
+  animation: moveLift var(--reorder-lift-dur) var(--reorder-ease) forwards;
+}
+.move-lifted.is-settling .move-lifted-inner {
+  animation: moveLand var(--reorder-drop) var(--reorder-ease) forwards;
+}
+.move-lifted-inner .move-handle { color: var(--text); }
+
+@keyframes moveLift {
+  from { transform: scale(1) rotate(0deg); }
+  to { transform: scale(var(--reorder-lift)) rotate(var(--reorder-tilt)); }
+}
+@keyframes moveLand {
+  from { transform: scale(var(--reorder-lift)) rotate(var(--reorder-tilt)); box-shadow: 0 0 0 1px var(--border), var(--shadow); }
+  to { transform: scale(1) rotate(0deg); box-shadow: 0 0 0 1px transparent, 0 0 0 transparent; background: transparent; }
+}
+
+/* Typed set digits: a quiet fade + rise for the new character only. */
+.num-rise {
+  display: inline-block;
+  animation: numRise 200ms var(--modal-ease) both;
+}
+@keyframes numRise {
+  from { opacity: 0; transform: translateY(4px); filter: blur(1px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .num-rise { animation: none; }
+}
+
+/* ── Exercise history modal ── */
+.eh-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--safe-top) + 24px) 16px calc(var(--safe-bottom) + 24px);
+  background: rgba(0, 0, 0, 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: fadeIn var(--modal-open-dur) var(--modal-ease);
+}
+
+.eh-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 420px;
+  max-height: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--accent);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.eh-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 12px 16px 20px;
+}
+.eh-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+.eh-title {
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+.eh-close {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  margin-top: -8px;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--text-secondary);
+  transition: color 0.15s, transform 0.15s;
+}
+.eh-close:active { color: var(--text); transform: scale(0.9); }
+
+.eh-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.eh-stat { padding: 14px 0 12px 20px; }
+.eh-stat + .eh-stat { border-left: 1px solid var(--border); padding-left: 14px; }
+.eh-stat-value {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.eh-stat-value.accent { color: var(--accent); }
+.eh-stat-unit {
+  font-family: "Inter", sans-serif;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  margin-left: 3px;
+  color: var(--text-secondary);
+}
+.eh-stat-label {
+  margin-top: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.eh-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 4px 20px 12px;
+}
+.eh-session {
+  padding: 14px 0 12px;
+  animation: ehRowIn 0.3s ease-out both;
+}
+.eh-session + .eh-session { border-top: 1px solid var(--border); }
+.eh-session-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.eh-date {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.eh-meta {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.eh-set {
+  display: grid;
+  grid-template-columns: 28px 92px 20px 1fr 16px;
+  align-items: baseline;
+  padding: 3px 0;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.eh-set-num { font-size: 12px; font-weight: 800; color: var(--text-muted); }
+.eh-set-weight { font-weight: 700; }
+.eh-set-unit { font-size: 11px; font-weight: 500; margin-left: 3px; color: var(--text-muted); }
+.eh-set-x { color: var(--text-muted); font-size: 12px; text-align: center; }
+.eh-set-reps { font-weight: 700; padding-left: 4px; }
+.eh-set-pr { color: var(--accent); font-size: 12px; text-align: right; }
+
+.eh-empty {
+  padding: 40px 8px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.eh-empty-title {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 22px;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+/* ── Exercise picker (centered card, shares .eh-overlay / .eh-card) ── */
+.picker-card { height: 100%; }
+.picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 4px 6px 20px;
+  flex-shrink: 0;
+}
+.picker-head .eh-close { margin-top: 0; }
+.picker-title {
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+.picker-search {
+  position: relative;
+  margin: 0 16px 10px;
+  flex-shrink: 0;
+}
+.picker-search input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px 0 40px;
+  font-size: 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  transition: border-color 0.15s;
+}
+.picker-search input:focus { border-color: var(--text-muted); }
+.picker-search input::placeholder { color: var(--text-muted); }
+.picker-search-icon {
+  position: absolute;
+  left: 13px;
+  top: 12px;
+  width: 20px;
+  height: 20px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.picker-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 0 16px 12px;
+  scrollbar-width: none;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border);
+}
+.picker-chip {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+}
+.picker-chip.on {
+  color: var(--accent-text);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.picker-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 0 16px 12px;
+}
+.picker-create {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  border-bottom: 1px solid var(--border);
+}
+.picker-create-plus { font-size: 20px; font-weight: 400; line-height: 1; }
+.picker-create-form { padding: 14px 0 16px; border-bottom: 1px solid var(--border); }
+.picker-btn {
+  flex: 1;
+  min-height: 44px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+.picker-btn.primary { color: var(--accent-text); background: var(--accent); border-color: var(--accent); }
+.picker-btn.primary:disabled { color: var(--text-muted); background: var(--surface-hover); border-color: var(--surface-hover); }
+
+.picker-group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 16px 0 6px;
+  background: var(--surface);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.picker-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border);
+  transition: color 0.15s, background-color 0.15s;
+}
+.picker-row:active { background: var(--highlight); }
+.picker-row-name { flex: 1; color: var(--text); }
+.picker-row.is-on .picker-row-name { font-weight: 700; }
+.picker-check {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 2px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-text);
+  border: 1.5px solid var(--border);
+  transition: background-color 0.18s, border-color 0.18s;
+}
+.picker-row.is-on .picker-check {
+  background: var(--accent);
+  border-color: var(--accent);
+  animation: pickPop 0.22s var(--modal-ease);
+}
+
+.picker-foot {
+  flex-shrink: 0;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--border);
+  animation: pickFootIn 0.22s var(--modal-ease) both;
+}
+.picker-add {
+  width: 100%;
+  height: 52px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+  background: var(--accent);
+  transition: transform 0.12s;
+}
+.picker-add:active { transform: scale(0.98); }
+
+@keyframes pickPop {
+  from { transform: scale(0.7); }
+  to { transform: scale(1); }
+}
+@keyframes pickFootIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes ehRowIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eh-session, .picker-check, .picker-foot { animation: none !important; }
+  .move-overlay, .move-row, .move-row.move-lifted.is-settling, .move-lifted-inner,
+  .move-lifted.is-settling .move-lifted-inner {
+    animation: none;
+    transition: none;
+  }
 }

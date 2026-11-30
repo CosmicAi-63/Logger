@@ -42,8 +42,9 @@ Use `@` markers to find screens/components quickly:
 
 ### Components
 - **@BottomNav** → `src/components/BottomNav.jsx` — 3-tab nav, hidden during active workout
-- **@ExercisePicker** → `src/components/ExercisePicker.jsx` — Slide-up modal, search + muscle group chips
+- **@ExercisePicker** → `src/components/ExercisePicker.jsx` — Centered modal card, search + muscle group chips, toggle-select then Add
 - **@ExerciseMenu** → `src/components/ExerciseMenu.jsx` — Three-dot menu (notes, replace, superset, prefs)
+- **@MoveExercisesOverlay** → `src/components/MoveExercisesOverlay.jsx` — Hold-to-drag compact list for reordering exercises
 - **@RestTimer** → `src/components/RestTimer.jsx` — Circular countdown, skip button
 - **@UndoToast** → `src/components/UndoToast.jsx` — 5s linear-depleting progress bar
 - **@ConfirmDialog** → `src/components/ConfirmDialog.jsx` — Slide-up confirmation modal

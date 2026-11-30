@@ -9,37 +9,32 @@ import IncompleteWorkoutDialog from '../components/IncompleteWorkoutDialog.jsx';
 import ExerciseMenu from '../components/ExerciseMenu.jsx';
 import NumericInputModal from '../components/NumericInputModal.jsx';
 import ExerciseHistory from '../components/ExerciseHistory.jsx';
-import { findNearestItemIndex, moveItem } from '../utils/reorder.js';
+import MoveExercisesOverlay from '../components/MoveExercisesOverlay.jsx';
+import { moveItem } from '../utils/reorder.js';
+import RiseNumber from '../components/RiseNumber.jsx';
 
-const AUTO_SCROLL_EDGE = 80;
-const AUTO_SCROLL_MAX_SPEED = 14;
+const LONG_PRESS_MS = 250;
 
 export default function ActiveWorkout() {
   const { activeWorkout, setActiveWorkout, finishWorkout, cancelWorkout, setWorkoutMinimized } = useContext(AppContext);
   const [showFinishConfirm, setShowFinishConfirm] = useState(false);
   const [showIncompleteDialog, setShowIncompleteDialog] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
-  const [showExercisePicker, setShowExercisePicker] = useState(false);
+  const [showExercisePicker, setShowExercisePicker] = useState(() => activeWorkout?.exercises.length === 0);
   const [activeTimers, setActiveTimers] = useState({});
   const [toast, setToast] = useState(null);
   const [menuExerciseIdx, setMenuExerciseIdx] = useState(null);
   const [numpadOpen, setNumpadOpen] = useState(false);
   const [numericTarget, setNumericTarget] = useState(null);
-  const [dragIdx, setDragIdx] = useState(null);
-  const [dragOverIdx, setDragOverIdx] = useState(null);
-  const [dragActivating, setDragActivating] = useState(null);
-  const [moveMode, setMoveMode] = useState(false);
-  const [moveSelectionIdx, setMoveSelectionIdx] = useState(null);
+  const [pressingIdx, setPressingIdx] = useState(null);
+  const [moveState, setMoveState] = useState(null);
+  const [highlightIdx, setHighlightIdx] = useState(null);
   const [historyExercise, setHistoryExercise] = useState(null);
-  const dragRefs = useRef([]);
+  const cardRefs = useRef([]);
   const longPressTimer = useRef(null);
-  const dragStartY = useRef(0);
-  const isDragging = useRef(false);
-  const dragIdxRef = useRef(null);
-  const dragOverIdxRef = useRef(null);
-  const dragTouchY = useRef(null);
-  const autoScrollFrame = useRef(null);
-  const suppressMoveClickUntil = useRef(0);
+  const pressStart = useRef({ x: 0, y: 0 });
+  const lastPointerY = useRef(0);
+  const movedTo = useRef(null);
 
   const settings = getSettings();
   const allExercises = getExercises();
@@ -48,12 +43,6 @@ export default function ActiveWorkout() {
   useEffect(() => {
     if (workout) saveActiveWorkout(workout);
   }, [workout]);
-
-  useEffect(() => {
-    if (workout && workout.exercises.length === 0) {
-      setShowExercisePicker(true);
-    }
-  }, []);
 
   const getExName = (id) => allExercises.find(e => e.id === id)?.name || 'Unknown';
 
@@ -171,7 +160,7 @@ export default function ActiveWorkout() {
       }
 
       const restTime = ex.restTimerSeconds || settings.defaultRestTimerSeconds;
-      setActiveTimers({ [timerKey]: { duration: restTime } });
+      setActiveTimers({ [timerKey]: { duration: restTime, endAt: Date.now() + restTime * 1000 } });
     } else if (!nowComplete) {
       dismissTimer(timerKey);
     }
@@ -256,167 +245,86 @@ export default function ActiveWorkout() {
     });
   }, [workout, setActiveWorkout, settings.defaultWeightUnit]);
 
-  const handleTouchStart = useCallback((exIdx, e) => {
-    const touch = e.touches[0];
-    dragStartY.current = touch.clientY;
-    isDragging.current = false;
-    setDragActivating(exIdx);
-    longPressTimer.current = setTimeout(() => {
-      isDragging.current = true;
-      dragIdxRef.current = exIdx;
-      dragOverIdxRef.current = exIdx;
-      setDragActivating(null);
-      setDragIdx(exIdx);
-      setDragOverIdx(exIdx);
-      setNumericTarget(null);
-      setNumpadOpen(false);
-      if (navigator.vibrate) navigator.vibrate(20);
-    }, 400);
-  }, []);
-
-  const updateDragTarget = useCallback((clientY) => {
-    const rects = dragRefs.current.map(el => el?.getBoundingClientRect() || null);
-    const nextIdx = findNearestItemIndex(rects, clientY);
-    if (nextIdx !== null && nextIdx !== dragOverIdxRef.current) {
-      dragOverIdxRef.current = nextIdx;
-      setDragOverIdx(nextIdx);
-    }
-  }, []);
-
-  const stopAutoScroll = useCallback(() => {
-    if (autoScrollFrame.current !== null) {
-      cancelAnimationFrame(autoScrollFrame.current);
-      autoScrollFrame.current = null;
-    }
-  }, []);
-
-  const runAutoScroll = useCallback(function scrollFrame() {
-    const y = dragTouchY.current;
-    if (!isDragging.current || y === null) {
-      autoScrollFrame.current = null;
-      return;
-    }
-
-    let speed = 0;
-    if (y < AUTO_SCROLL_EDGE) {
-      speed = -AUTO_SCROLL_MAX_SPEED * (1 - y / AUTO_SCROLL_EDGE);
-    } else if (y > window.innerHeight - AUTO_SCROLL_EDGE) {
-      speed = AUTO_SCROLL_MAX_SPEED * (1 - (window.innerHeight - y) / AUTO_SCROLL_EDGE);
-    }
-
-    if (speed !== 0) {
-      window.scrollBy(0, speed);
-      updateDragTarget(y);
-      autoScrollFrame.current = requestAnimationFrame(scrollFrame);
-    } else {
-      autoScrollFrame.current = null;
-    }
-  }, [updateDragTarget]);
-
-  const handleTouchMove = useCallback((e) => {
-    if (!isDragging.current) {
-      if (longPressTimer.current) {
-        const touch = e.touches[0];
-        if (Math.abs(touch.clientY - dragStartY.current) > 10) {
-          clearTimeout(longPressTimer.current);
-          longPressTimer.current = null;
-          setDragActivating(null);
-        }
-      }
-      return;
-    }
-    e.preventDefault();
-    const touch = e.touches[0];
-    const y = touch.clientY;
-    dragTouchY.current = y;
-    updateDragTarget(y);
-    if (autoScrollFrame.current === null) {
-      autoScrollFrame.current = requestAnimationFrame(runAutoScroll);
-    }
-  }, [runAutoScroll, updateDragTarget]);
-
-  const finishDrag = useCallback((exIdx, commit) => {
-    const wasDragging = isDragging.current;
-    const hadTimer = !!longPressTimer.current;
-    if (longPressTimer.current) {
-      clearTimeout(longPressTimer.current);
-      longPressTimer.current = null;
-    }
-    setDragActivating(null);
-    stopAutoScroll();
-    const fromIdx = dragIdxRef.current;
-    const toIdx = dragOverIdxRef.current;
-    if (commit && wasDragging && fromIdx !== null && toIdx !== null && fromIdx !== toIdx) {
-      setActiveWorkout(prev => {
-        return { ...prev, exercises: moveItem(prev.exercises, fromIdx, toIdx) };
-      });
-    }
-    if (!wasDragging && hadTimer && exIdx !== undefined && !moveMode) {
-      const ex = workout?.exercises[exIdx];
-      if (ex) {
-        const info = allExercises.find(e => e.id === ex.exerciseId);
-        if (info) setHistoryExercise(info);
-      }
-    }
-    isDragging.current = false;
-    if (wasDragging) {
-      suppressMoveClickUntil.current = Date.now() + 500;
-    }
-    dragIdxRef.current = null;
-    dragOverIdxRef.current = null;
-    dragTouchY.current = null;
-    setDragIdx(null);
-    setDragOverIdx(null);
-  }, [setActiveWorkout, workout, allExercises, stopAutoScroll, moveMode]);
-
-  const handleTouchEnd = useCallback((exIdx) => {
-    finishDrag(exIdx, true);
-  }, [finishDrag]);
-
-  const handleTouchCancel = useCallback(() => {
-    finishDrag(undefined, false);
-  }, [finishDrag]);
-
-  const openMoveMode = useCallback((exerciseIdx) => {
+  const openMove = useCallback((initial) => {
     setMenuExerciseIdx(null);
-    setMoveSelectionIdx(exerciseIdx);
-    setMoveMode(true);
-  }, []);
-
-  const closeMoveMode = useCallback(() => {
-    setMoveMode(false);
-    setMoveSelectionIdx(null);
-    setDragActivating(null);
-  }, []);
-
-  const handleMoveRowClick = useCallback((toIdx) => {
-    if (Date.now() < suppressMoveClickUntil.current) return;
-    if (moveSelectionIdx === null) {
-      setMoveSelectionIdx(toIdx);
-      return;
-    }
-    if (moveSelectionIdx === toIdx) return;
-
-    setActiveWorkout(prev => ({
-      ...prev,
-      exercises: moveItem(prev.exercises, moveSelectionIdx, toIdx),
-    }));
-    setMoveSelectionIdx(toIdx);
-    if (navigator.vibrate) navigator.vibrate(10);
-  }, [moveSelectionIdx, setActiveWorkout]);
-
-  useEffect(() => {
-    if (!moveMode || moveSelectionIdx === null || isDragging.current) return;
-    const frame = requestAnimationFrame(() => {
-      dragRefs.current[moveSelectionIdx]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setNumericTarget(null);
+    setNumpadOpen(false);
+    movedTo.current = null;
+    setMoveState({
+      initial,
+      originRects: cardRefs.current.map(el => el ? { top: el.getBoundingClientRect().top } : null),
     });
-    return () => cancelAnimationFrame(frame);
-  }, [moveMode, moveSelectionIdx]);
+  }, []);
+
+  const cancelLongPress = () => {
+    if (longPressTimer.current) clearTimeout(longPressTimer.current);
+    longPressTimer.current = null;
+    setPressingIdx(null);
+  };
+
+  // Tap an exercise name → history. Hold it → move list, with that exercise lifted under the finger.
+  const handleNamePointerDown = (exIdx, e) => {
+    if (e.button !== 0) return;
+    pressStart.current = { x: e.clientX, y: e.clientY };
+    lastPointerY.current = e.clientY;
+    setPressingIdx(exIdx);
+    longPressTimer.current = setTimeout(() => {
+      longPressTimer.current = null;
+      setPressingIdx(null);
+      if (navigator.vibrate) navigator.vibrate(20);
+      openMove({ index: exIdx, y: lastPointerY.current });
+    }, LONG_PRESS_MS);
+  };
+
+  const handleNamePointerMove = (e) => {
+    lastPointerY.current = e.clientY;
+    if (!longPressTimer.current) return;
+    const dx = e.clientX - pressStart.current.x;
+    const dy = e.clientY - pressStart.current.y;
+    if (Math.hypot(dx, dy) > 10) cancelLongPress();
+  };
+
+  const handleNamePointerUp = (exIdx) => {
+    if (!longPressTimer.current) return;
+    cancelLongPress();
+    const info = allExercises.find(e => e.id === workout.exercises[exIdx]?.exerciseId);
+    if (info) setHistoryExercise(info);
+  };
+
+  const handleMoveDrop = useCallback((from, to) => {
+    setActiveWorkout(prev => ({ ...prev, exercises: moveItem(prev.exercises, from, to) }));
+    // Rest timers are keyed by exercise index; carry them to the new positions.
+    const remap = (i) => {
+      if (i === from) return to;
+      if (from < to && i > from && i <= to) return i - 1;
+      if (from > to && i >= to && i < from) return i + 1;
+      return i;
+    };
+    setActiveTimers(prev => Object.fromEntries(Object.entries(prev).map(([key, val]) => {
+      const [ex, set] = key.split('-').map(Number);
+      return [`${remap(ex)}-${set}`, val];
+    })));
+    movedTo.current = to;
+  }, [setActiveWorkout]);
+
+  const handleMoveClose = useCallback(() => {
+    setMoveState(null);
+    const to = movedTo.current;
+    if (to === null) return;
+    setHighlightIdx(to);
+    setTimeout(() => setHighlightIdx(null), 900);
+  }, []);
+
+  // Where each card sits on screen, for the overlay's expand-back motion.
+  // After a move, first bring the moved card to the middle of the screen.
+  const getCardTops = useCallback((movedToIdx) => {
+    if (movedToIdx !== null) cardRefs.current[movedToIdx]?.scrollIntoView({ block: 'center' });
+    return cardRefs.current.map(el => (el ? el.getBoundingClientRect().top : null));
+  }, []);
 
   useEffect(() => () => {
     if (longPressTimer.current) clearTimeout(longPressTimer.current);
-    stopAutoScroll();
-  }, [stopAutoScroll]);
+  }, []);
 
   if (!workout) return null;
 
@@ -437,8 +345,9 @@ export default function ActiveWorkout() {
         background: 'var(--bg)',
         borderBottom: '1px solid var(--border)',
       }}>
-        {!moveMode && <button
+        <button
           onClick={() => setWorkoutMinimized(true)}
+          aria-label="Minimize workout"
           style={{
             width: '100%',
             display: 'flex',
@@ -453,7 +362,7 @@ export default function ActiveWorkout() {
             borderRadius: 3,
             background: 'var(--text-muted)',
           }} />
-        </button>}
+        </button>
         <div style={{
           padding: '8px 16px 12px',
           display: 'flex',
@@ -466,14 +375,10 @@ export default function ActiveWorkout() {
           textTransform: 'uppercase',
           letterSpacing: '0.08em',
         }}>
-          {moveMode ? 'Move Exercise' : (workout.templateName || 'Workout')}
+          {workout.templateName || 'Workout'}
         </div>
         <button
           onClick={() => {
-            if (moveMode) {
-              closeMoveMode();
-              return;
-            }
             const hasIncomplete = workout.exercises.some(ex => ex.sets.some(s => !s.completed));
             if (hasIncomplete) setShowIncompleteDialog(true);
             else setShowFinishConfirm(true);
@@ -488,13 +393,13 @@ export default function ActiveWorkout() {
             letterSpacing: '0.08em',
           }}
         >
-          {moveMode ? 'Done' : 'Finish'}
+          Finish
         </button>
         </div>
       </div>
 
       {/* Exercise Cards */}
-      <div style={{ padding: '16px 16px', display: 'flex', flexDirection: 'column', gap: moveMode ? 0 : 24 }}>
+      <div style={{ padding: '16px 16px', display: 'flex', flexDirection: 'column', gap: 24 }}>
         {workout.exercises.map((ex, exIdx) => {
           const prevData = getPreviousDataForExercise(ex.exerciseId);
           const isSupersetMember = workout.supersets?.some(ss => ss.exerciseIds.includes(ex.exerciseId));
@@ -504,18 +409,14 @@ export default function ActiveWorkout() {
           return (
             <div
               key={`${ex.exerciseId}-${exIdx}`}
-              ref={el => dragRefs.current[exIdx] = el}
+              ref={el => { cardRefs.current[exIdx] = el; }}
               style={{
-                opacity: dragIdx === exIdx ? 0.4 : 1,
-                transform: dragActivating === exIdx ? 'scale(0.98)' : undefined,
-                transition: 'opacity 0.15s, transform 0.15s',
-                borderTop: dragOverIdx === exIdx && dragIdx !== null && dragIdx > exIdx ? '2px solid var(--accent)' : undefined,
-                borderBottom: dragOverIdx === exIdx && dragIdx !== null && dragIdx < exIdx ? '2px solid var(--accent)' : undefined,
-                paddingTop: dragOverIdx === exIdx && dragIdx !== null && dragIdx > exIdx ? 8 : undefined,
-                paddingBottom: dragOverIdx === exIdx && dragIdx !== null && dragIdx < exIdx ? 8 : undefined,
+                transform: pressingIdx === exIdx ? 'scale(0.98)' : undefined,
+                background: highlightIdx === exIdx ? 'var(--accent-dim)' : 'transparent',
+                transition: 'transform 0.4s ease-out, background 0.6s ease-out',
               }}
             >
-              {!moveMode && isSupersetMember && isFirstInSuperset && (
+              {isSupersetMember && isFirstInSuperset && (
                 <div style={{
                   fontSize: 10,
                   fontWeight: 700,
@@ -528,17 +429,15 @@ export default function ActiveWorkout() {
                 </div>
               )}
               <div style={{
-                borderLeft: !moveMode && isSupersetMember ? '2px solid var(--text-secondary)' : undefined,
-                borderBottom: moveMode ? '1px solid var(--border)' : undefined,
-                paddingLeft: !moveMode && isSupersetMember ? 12 : 0,
+                borderLeft: isSupersetMember ? '2px solid var(--text-secondary)' : undefined,
+                paddingLeft: isSupersetMember ? 12 : 0,
               }}>
                 {/* Exercise Header */}
                 <div style={{
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  minHeight: moveMode ? 56 : undefined,
-                  marginBottom: moveMode ? 0 : 8,
+                  marginBottom: 8,
                 }}>
                   <div
                     className="exercise-name"
@@ -552,38 +451,27 @@ export default function ActiveWorkout() {
                       touchAction: 'none',
                       cursor: 'grab',
                       flex: 1,
-                      padding: moveMode ? '18px 0' : undefined,
-                      color: moveMode && moveSelectionIdx === exIdx ? 'var(--accent)' : undefined,
+                      padding: '12px 0',
                     }}
-                    onTouchStart={(e) => handleTouchStart(exIdx, e)}
-                    onTouchMove={handleTouchMove}
-                    onTouchEnd={() => handleTouchEnd(exIdx)}
-                    onTouchCancel={handleTouchCancel}
-                    onClick={() => { if (moveMode) handleMoveRowClick(exIdx); }}
+                    onPointerDown={(e) => handleNamePointerDown(exIdx, e)}
+                    onPointerMove={handleNamePointerMove}
+                    onPointerUp={() => handleNamePointerUp(exIdx)}
+                    onPointerCancel={cancelLongPress}
+                    onPointerLeave={cancelLongPress}
+                    onContextMenu={(e) => e.preventDefault()}
                   >
                     {getExName(ex.exerciseId)}
                   </div>
-                  {moveMode ? (
-                    <div style={{
-                      width: 44,
-                      textAlign: 'center',
-                      color: moveSelectionIdx === exIdx ? 'var(--accent)' : 'var(--text-muted)',
-                      fontSize: 20,
-                      lineHeight: 1,
-                    }}>
-                      {moveSelectionIdx === exIdx ? '●' : '☰'}
-                    </div>
-                  ) : dragIdx === null && (
-                    <button
-                      onClick={() => setMenuExerciseIdx(exIdx)}
-                      style={{ padding: '4px 8px', color: 'var(--text-muted)', fontSize: 18 }}
-                    >
-                      &#x22EE;
-                    </button>
-                  )}
+                  <button
+                    onClick={() => setMenuExerciseIdx(exIdx)}
+                    aria-label="Exercise options"
+                    style={{ width: 44, height: 44, color: 'var(--text-muted)', fontSize: 18, flexShrink: 0 }}
+                  >
+                    &#x22EE;
+                  </button>
                 </div>
 
-                {!moveMode && <>
+                <>
                     {/* Notes */}
                     {ex.notes?.filter(n => n.delivered).map((note, ni) => (
                       <div key={ni} style={{
@@ -660,12 +548,11 @@ export default function ActiveWorkout() {
                                   setNumpadOpen(true);
                                 }}
                               />
-                              {!isDrop && ex.sets[setIdx + 1]?.setType !== 'drop' && <RestTimer
+                              {timerActive && <RestTimer
                                 key={`timer-${timerKey}`}
-                                duration={restDuration}
-                                active={timerActive}
+                                duration={activeTimers[timerKey].duration || restDuration}
+                                endAt={activeTimers[timerKey].endAt}
                                 onDismiss={() => dismissTimer(timerKey)}
-                                onDurationChange={(d) => updateExercise(exIdx, ex => ({ ...ex, restTimerSeconds: d }))}
                               />}
                             </div>
                             {isLastDropInGroup && (
@@ -705,13 +592,13 @@ export default function ActiveWorkout() {
                     >
                       + Add Set
                     </button>
-                </>}
+                </>
               </div>
             </div>
           );
         })}
 
-        {!moveMode && <button
+        <button
           onClick={() => setShowExercisePicker(true)}
           className="btn"
           style={{
@@ -722,19 +609,20 @@ export default function ActiveWorkout() {
           }}
         >
           + Add Exercise
-        </button>}
+        </button>
 
-        {!moveMode && <button
+        <button
           onClick={() => setShowCancelConfirm(true)}
           className="btn btn-danger"
           style={{ width: '100%', marginTop: 8 }}
         >
           Cancel Workout
-        </button>}
+        </button>
       </div>
 
       {showExercisePicker && (
         <ExercisePicker
+          multiple
           onSelect={addExercise}
           onClose={() => setShowExercisePicker(false)}
         />
@@ -745,10 +633,10 @@ export default function ActiveWorkout() {
           exercise={workout.exercises[menuExerciseIdx]}
           settings={settings}
           onClose={() => setMenuExerciseIdx(null)}
-          onMove={() => openMoveMode(menuExerciseIdx)}
-          onUpdateExercise={(updates) => {
+          onMove={() => openMove(null)}
+          onUpdateExercise={(updates, { keepOpen } = {}) => {
             updateExercise(menuExerciseIdx, ex => ({ ...ex, ...updates }));
-            setMenuExerciseIdx(null);
+            if (!keepOpen) setMenuExerciseIdx(null);
           }}
           onReplace={(newEx) => {
             replaceExercise(menuExerciseIdx, newEx);
@@ -852,6 +740,17 @@ export default function ActiveWorkout() {
           message={toast.message}
           onUndo={toast.undo}
           onDismiss={() => setToast(null)}
+        />
+      )}
+
+      {moveState && (
+        <MoveExercisesOverlay
+          names={workout.exercises.map(ex => getExName(ex.exerciseId))}
+          originRects={moveState.originRects}
+          initial={moveState.initial}
+          onDrop={handleMoveDrop}
+          onClose={handleMoveClose}
+          getCardTops={getCardTops}
         />
       )}
 
@@ -1029,7 +928,7 @@ function SetRow({ set, setIdx, exIdx, displayNum, prev, setTypeColor, onUpdateSe
               color: set.completed || set.weight !== '' ? 'var(--text)' : 'var(--text-muted)',
             }}
           >
-            {set.weight !== '' ? set.weight : (prev?.weight?.toString() || '—')}
+            <RiseNumber value={set.weight} placeholder={prev?.weight?.toString() || '—'} />
           </button>
 
           {/* Reps */}
@@ -1047,7 +946,7 @@ function SetRow({ set, setIdx, exIdx, displayNum, prev, setTypeColor, onUpdateSe
               color: set.completed || set.reps !== '' ? 'var(--text)' : 'var(--text-muted)',
             }}
           >
-            {set.reps !== '' ? set.reps : (prev?.reps?.toString() || '—')}
+            <RiseNumber value={set.reps} placeholder={prev?.reps?.toString() || '—'} />
           </button>
 
           {/* Checkbox */}

@@ -70,6 +70,8 @@ export default function BottomNav() {
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           onClick={() => setWorkoutMinimized(false)}
+          role="button"
+          aria-label="Resume workout"
           style={{
             position: 'fixed',
             bottom: `calc(var(--nav-height) + var(--safe-bottom))`,
@@ -78,20 +80,50 @@ export default function BottomNav() {
             zIndex: 50,
             background: 'var(--surface)',
             borderTop: '1px solid var(--border)',
-            padding: '8px 0',
+            minHeight: 52,
+            padding: '0 16px',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            cursor: 'pointer',
             transform: `translateY(-${dragY}px)`,
-            transition: dragging.current ? 'none' : 'transform 0.2s',
+            transition: dragY > 0 ? 'none' : 'transform 0.2s',
           }}
         >
-          <div style={{
-            width: 36,
-            height: 5,
-            borderRadius: 3,
-            background: 'var(--text-muted)',
-          }} />
+          <div style={{ minWidth: 0 }}>
+            <div style={{
+              fontSize: 13,
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.06em',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}>
+              {activeWorkout.templateName || 'Workout'}
+            </div>
+            <div style={{
+              fontSize: 10,
+              fontWeight: 600,
+              textTransform: 'uppercase',
+              letterSpacing: '0.1em',
+              color: 'var(--text-muted)',
+              marginTop: 2,
+            }}>
+              In progress
+            </div>
+          </div>
+          <span style={{
+            fontSize: 12,
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            letterSpacing: '0.08em',
+            color: 'var(--accent)',
+            flexShrink: 0,
+          }}>
+            Resume
+          </span>
         </div>
       )}
       <nav style={{
@@ -113,7 +145,7 @@ export default function BottomNav() {
           return (
             <button
               key={tab.id}
-              onClick={() => setScreen(tab.id)}
+              onClick={() => { setScreen(tab.id); window.scrollTo(0, 0); }}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
