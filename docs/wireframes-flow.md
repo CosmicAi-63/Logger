@@ -148,7 +148,9 @@ Replace Exercise, Remove Exercise (red). Move options are
 conditional on position in the list.
 
 **Swipe-to-delete:** Set rows support swipe-left gesture to reveal
-red delete action. Minimum 1 set per exercise is enforced.
+red delete action. Minimum 1 set per exercise is enforced. Each touch
+locks to one direction after ~10px: a mostly-vertical move is a scroll
+and never reveals delete, even if the finger drifts sideways.
 
 **Flow:** On new template (+), the @ExercisePicker auto-opens after
 300ms. Back arrow (not "Cancel" text).
