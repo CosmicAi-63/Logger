@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import useModalClose from './useModalClose.js';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
 export default function UpdatePrompt() {
   const [dismissed, setDismissed] = useState(false);
+  const [closing, closeWith] = useModalClose();
+  const dismiss = closeWith(() => setDismissed(true));
 
   const {
     needRefresh: [needRefresh],
@@ -18,7 +21,7 @@ export default function UpdatePrompt() {
   if (!needRefresh || dismissed) return null;
 
   return createPortal(
-    <div className="confirm-overlay" onClick={() => setDismissed(true)}>
+    <div className={`confirm-overlay${closing ? ' is-closing' : ''}`} onClick={dismiss}>
       <div className="confirm-content" onClick={e => e.stopPropagation()}>
         <h3 style={{
           fontSize: 16,
@@ -40,7 +43,7 @@ export default function UpdatePrompt() {
         <div style={{ display: 'flex', gap: 12 }}>
           <button
             className="btn"
-            onClick={() => setDismissed(true)}
+            onClick={dismiss}
             style={{
               flex: 1,
               background: 'transparent',

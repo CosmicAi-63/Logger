@@ -1,4 +1,4 @@
-import { useState, useCallback, createContext, useEffect } from 'react';
+import { useState, useCallback, createContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { generateId } from './utils/helpers.js';
 import { decodeShareUrl, decodeTemplateUrl, decodeAllTemplatesUrl } from './utils/share.js';
 import {
@@ -42,8 +42,21 @@ export default function App() {
   const [, forceUpdate] = useState(0);
   const [user, setUser] = useState(null);
   const [syncing, setSyncing] = useState(false);
-  const [bannerDismissed, setBannerDismissed] = useState(false);
-  const [workoutMinimized, setWorkoutMinimized] = useState(false);
+  const [bannerDismissed, setBannerDismissed] = useState(() => {
+    try { return localStorage.getItem('wl_signInBannerDismissed') === '1'; } catch { return false; }
+  });
+  const [workoutMinimized, setWorkoutMinimizedState] = useState(false);
+  const workoutScrollY = useRef(0);
+
+  // Minimizing shows the tabs from the top; resuming returns to where you were in the workout.
+  const setWorkoutMinimized = useCallback((minimized) => {
+    if (minimized) workoutScrollY.current = window.scrollY;
+    setWorkoutMinimizedState(minimized);
+  }, []);
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, workoutMinimized ? 0 : workoutScrollY.current);
+  }, [workoutMinimized]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -140,7 +153,8 @@ export default function App() {
     };
     setActiveWorkout(workout);
     saveActiveWorkout(workout);
-    setWorkoutMinimized(false);
+    workoutScrollY.current = 0;
+    setWorkoutMinimizedState(false);
   }, []);
 
   const startWorkout = useCallback((template) => {
@@ -180,7 +194,8 @@ export default function App() {
     };
     setActiveWorkout(workout);
     saveActiveWorkout(workout);
-    setWorkoutMinimized(false);
+    workoutScrollY.current = 0;
+    setWorkoutMinimizedState(false);
   }, []);
 
   const finishWorkout = useCallback((workoutOverride) => {
@@ -218,13 +233,15 @@ export default function App() {
     clearActiveWorkout();
     setCompletedWorkout(completed);
     setActiveWorkout(null);
-    setWorkoutMinimized(false);
+    workoutScrollY.current = 0;
+    setWorkoutMinimizedState(false);
   }, [activeWorkout]);
 
   const cancelWorkout = useCallback(() => {
     clearActiveWorkout();
     setActiveWorkout(null);
-    setWorkoutMinimized(false);
+    workoutScrollY.current = 0;
+    setWorkoutMinimizedState(false);
   }, []);
 
   const ctx = {
@@ -333,7 +350,10 @@ export default function App() {
     <AppContext.Provider value={ctx}>
       <PullToRefresh>
         {!user && !bannerDismissed && (
-          <SignInBanner onDismiss={() => setBannerDismissed(true)} />
+          <SignInBanner onDismiss={() => {
+            setBannerDismissed(true);
+            try { localStorage.setItem('wl_signInBannerDismissed', '1'); } catch { /* private mode */ }
+          }} />
         )}
         {screen === 'home' && <HomeScreen />}
         {screen === 'exercises' && <ExercisesScreen />}

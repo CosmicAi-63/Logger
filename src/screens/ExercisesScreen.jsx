@@ -1,11 +1,11 @@
 import { useState, useMemo, useCallback } from 'react';
-import { createPortal } from 'react-dom';
 import { getExercises, saveCustomExercise, deleteCustomExercise } from '../data/db.js';
-import { MUSCLE_GROUPS } from '../data/exercises.js';
+import { MUSCLE_GROUPS, muscleGroupsOf } from '../data/exercises.js';
 import { generateId } from '../utils/helpers.js';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
-import MuscleMap from '../components/MuscleMap.jsx';
 import ExerciseHistory from '../components/ExerciseHistory.jsx';
+import Sheet from '../components/Sheet.jsx';
+import MuscleGroupChips from '../components/MuscleGroupChips.jsx';
 
 export default function ExercisesScreen() {
   const [search, setSearch] = useState('');
@@ -15,46 +15,51 @@ export default function ExercisesScreen() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [historyExercise, setHistoryExercise] = useState(null);
   const [newName, setNewName] = useState('');
-  const [newGroup, setNewGroup] = useState('Chest');
+  const [newGroups, setNewGroups] = useState(['Chest']);
   const [refresh, setRefresh] = useState(0);
 
   const exercises = useMemo(() => getExercises(), [refresh]);
 
   const filtered = useMemo(() => {
     return exercises.filter(ex => {
-      if (filter && ex.muscleGroup !== filter) return false;
+      if (filter && !muscleGroupsOf(ex).includes(filter)) return false;
       if (search && !ex.name.toLowerCase().includes(search.toLowerCase())) return false;
       return true;
     });
   }, [exercises, search, filter]);
 
+  // An exercise with several groups is listed under each of them.
   const grouped = useMemo(() => {
     const groups = {};
     for (const ex of filtered) {
-      if (!groups[ex.muscleGroup]) groups[ex.muscleGroup] = [];
-      groups[ex.muscleGroup].push(ex);
+      for (const g of muscleGroupsOf(ex)) {
+        if (filter && g !== filter) continue;
+        if (!groups[g]) groups[g] = [];
+        groups[g].push(ex);
+      }
     }
     return groups;
-  }, [filtered]);
+  }, [filtered, filter]);
 
   const handleSave = useCallback(() => {
     if (!newName.trim()) return;
+    const groups = { muscleGroup: newGroups[0], muscleGroups: newGroups };
     if (editingExercise) {
-      saveCustomExercise({ ...editingExercise, name: newName.trim(), muscleGroup: newGroup });
+      saveCustomExercise({ ...editingExercise, name: newName.trim(), ...groups });
     } else {
       saveCustomExercise({
         id: generateId(),
         name: newName.trim(),
-        muscleGroup: newGroup,
+        ...groups,
         isBuiltIn: false,
       });
     }
     setNewName('');
-    setNewGroup('Chest');
+    setNewGroups(['Chest']);
     setShowCreate(false);
     setEditingExercise(null);
     setRefresh(n => n + 1);
-  }, [newName, newGroup, editingExercise]);
+  }, [newName, newGroups, editingExercise]);
 
   const handleDelete = useCallback(() => {
     if (deleteTarget) {
@@ -81,7 +86,7 @@ export default function ExercisesScreen() {
           Exercises
         </h1>
         <button
-          onClick={() => { setShowCreate(true); setEditingExercise(null); setNewName(''); setNewGroup('Chest'); }}
+          onClick={() => { setShowCreate(true); setEditingExercise(null); setNewName(''); setNewGroups(['Chest']); }}
           style={{
             width: 44,
             height: 44,
@@ -186,7 +191,6 @@ export default function ExercisesScreen() {
                     minHeight: 44,
                   }}
                 >
-                  <MuscleMap muscleGroup={ex.muscleGroup} size={28} />
                   <span style={{ fontSize: 15 }}>{ex.name}</span>
                 </div>
                 {!ex.isBuiltIn && (
@@ -195,7 +199,7 @@ export default function ExercisesScreen() {
                       onClick={() => {
                         setEditingExercise(ex);
                         setNewName(ex.name);
-                        setNewGroup(ex.muscleGroup);
+                        setNewGroups(muscleGroupsOf(ex));
                         setShowCreate(true);
                       }}
                       style={{
@@ -231,9 +235,8 @@ export default function ExercisesScreen() {
       </div>
 
       {/* Create / Edit Modal */}
-      {showCreate && createPortal(
-        <div className="modal-overlay" onClick={() => setShowCreate(false)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()}>
+      {showCreate && (
+        <Sheet onClose={() => setShowCreate(false)}>{close => (<>
             <h3 style={{
               fontSize: 16,
               fontWeight: 700,
@@ -252,31 +255,14 @@ export default function ExercisesScreen() {
               autoFocus
               style={{ marginBottom: 16 }}
             />
-            <div className="label" style={{ marginBottom: 8 }}>Muscle Group</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 24 }}>
-              {MUSCLE_GROUPS.map(mg => (
-                <button
-                  key={mg}
-                  onClick={() => setNewGroup(mg)}
-                  style={{
-                    padding: '8px 16px',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.04em',
-                    background: newGroup === mg ? 'var(--accent)' : 'transparent',
-                    color: newGroup === mg ? 'var(--accent-text)' : 'var(--text-muted)',
-                    border: `1px solid ${newGroup === mg ? 'var(--accent)' : 'var(--border)'}`,
-                  }}
-                >
-                  {mg}
-                </button>
-              ))}
+            <div className="label" style={{ marginBottom: 8 }}>Muscle Groups · pick any</div>
+            <div style={{ marginBottom: 24 }}>
+              <MuscleGroupChips value={newGroups} onChange={setNewGroups} />
             </div>
             <div style={{ display: 'flex', gap: 12 }}>
               <button
                 className="btn"
-                onClick={() => setShowCreate(false)}
+                onClick={close}
                 style={{ flex: 1, background: 'transparent', border: '1px solid var(--border)' }}
               >
                 Cancel
@@ -285,9 +271,7 @@ export default function ExercisesScreen() {
                 {editingExercise ? 'Save' : 'Create'}
               </button>
             </div>
-          </div>
-        </div>,
-        document.body
+        </>)}</Sheet>
       )}
 
       {deleteTarget && (

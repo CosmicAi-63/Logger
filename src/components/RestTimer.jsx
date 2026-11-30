@@ -1,20 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
 import { formatTimer } from '../utils/helpers.js';
 
-export default function RestTimer({ duration, active, onDismiss, onDurationChange }) {
-  const [remaining, setRemaining] = useState(duration);
-  const [editing, setEditing] = useState(false);
+// Shown only while a rest is running; the rest length is set from the exercise menu.
+export default function RestTimer({ duration, endAt, onDismiss }) {
+  const [remaining, setRemaining] = useState(() => Math.max(0, Math.ceil((endAt - Date.now()) / 1000)));
   const intervalRef = useRef(null);
   const onDismissRef = useRef(onDismiss);
   useEffect(() => { onDismissRef.current = onDismiss; });
 
   useEffect(() => {
-    if (!active) {
-      clearInterval(intervalRef.current);
-      return;
-    }
     // Wall-clock based so the countdown stays correct if iOS throttles timers in the background
-    const endAt = Date.now() + duration * 1000;
     const tick = () => {
       const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
       setRemaining(left);
@@ -31,102 +26,12 @@ export default function RestTimer({ duration, active, onDismiss, onDurationChang
       clearInterval(intervalRef.current);
       document.removeEventListener('visibilitychange', tick);
     };
-  }, [active, duration]);
+  }, [endAt]);
 
-  const progress = active ? Math.min(1, remaining / duration) : 1;
+  const progress = Math.min(1, remaining / duration);
   const radius = 15;
   const circumference = 2 * Math.PI * radius;
   const offset = circumference * (1 - progress);
-
-  const adjustDuration = (delta) => {
-    const next = Math.max(15, duration + delta);
-    onDurationChange(next);
-  };
-
-  if (editing && !active) {
-    return (
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 16,
-        padding: '10px 4px',
-        borderTop: '1px solid var(--border)',
-      }}>
-        <button
-          onClick={() => adjustDuration(-15)}
-          style={{
-            width: 32, height: 32,
-            border: '1px solid var(--border)',
-            color: 'var(--text-secondary)',
-            fontSize: 16, fontWeight: 600,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}
-        >
-          −
-        </button>
-        <span style={{
-          fontSize: 18,
-          fontWeight: 700,
-          fontVariantNumeric: 'tabular-nums',
-          minWidth: 50,
-          textAlign: 'center',
-        }}>
-          {formatTimer(duration)}
-        </span>
-        <button
-          onClick={() => adjustDuration(15)}
-          style={{
-            width: 32, height: 32,
-            border: '1px solid var(--border)',
-            color: 'var(--text-secondary)',
-            fontSize: 16, fontWeight: 600,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}
-        >
-          +
-        </button>
-        <button
-          onClick={() => setEditing(false)}
-          style={{
-            padding: '4px 12px',
-            fontSize: 11,
-            fontWeight: 600,
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
-            color: 'var(--text-secondary)',
-          }}
-        >
-          Done
-        </button>
-      </div>
-    );
-  }
-
-  if (!active) {
-    return (
-      <button
-        onClick={() => setEditing(true)}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          padding: '6px 4px',
-          borderTop: '1px solid var(--border)',
-          width: '100%',
-        }}
-      >
-        <span style={{
-          fontSize: 12,
-          color: 'var(--text-muted)',
-          fontVariantNumeric: 'tabular-nums',
-        }}>
-          {formatTimer(duration)}
-        </span>
-      </button>
-    );
-  }
 
   return (
     <div style={{

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import useModalClose from './useModalClose.js';
 import { APP_VERSION, RELEASE_NOTES } from '../data/releaseNotes.js';
 
 const STORAGE_KEY = 'app_version_seen';
@@ -11,11 +12,12 @@ function shouldShow() {
 
 export default function WhatsNew() {
   const [visible, setVisible] = useState(shouldShow);
+  const [closing, closeWith] = useModalClose();
 
-  function dismiss() {
+  const dismiss = closeWith(() => {
     localStorage.setItem(STORAGE_KEY, APP_VERSION);
     setVisible(false);
-  }
+  });
 
   if (!visible || RELEASE_NOTES.length === 0) {
     if (localStorage.getItem(STORAGE_KEY) !== APP_VERSION) {
@@ -25,7 +27,7 @@ export default function WhatsNew() {
   }
 
   return createPortal(
-    <div className="confirm-overlay" onClick={dismiss}>
+    <div className={`confirm-overlay${closing ? ' is-closing' : ''}`} onClick={dismiss}>
       <div className="confirm-content" onClick={e => e.stopPropagation()}>
         <div style={{
           fontSize: 11,

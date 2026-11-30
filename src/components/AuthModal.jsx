@@ -2,8 +2,11 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../data/supabase.js';
 import LegalModal from './LegalModal.jsx';
+import useModalClose from './useModalClose.js';
 
-export default function AuthModal({ onClose }) {
+export default function AuthModal({ onClose: closeNow }) {
+  const [closing, closeWith] = useModalClose();
+  const onClose = closeWith(closeNow);
   const [agreed, setAgreed] = useState(false);
   const [legalDoc, setLegalDoc] = useState(null);
 
@@ -18,7 +21,7 @@ export default function AuthModal({ onClose }) {
   }
 
   return createPortal(
-    <div className="modal-overlay" onClick={onClose}>
+    <div className={`modal-overlay${closing ? ' is-closing' : ''}`} onClick={onClose}>
       <div
         className="modal-content"
         onClick={e => e.stopPropagation()}

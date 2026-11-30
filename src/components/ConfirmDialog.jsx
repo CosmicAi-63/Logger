@@ -1,8 +1,12 @@
 import { createPortal } from 'react-dom';
+import useModalClose from './useModalClose.js';
 
-export default function ConfirmDialog({ title, message, summary, confirmText = 'Confirm', cancelText = 'Cancel', danger = false, onConfirm, onCancel }) {
+export default function ConfirmDialog({ title, message, summary, confirmText = 'Confirm', cancelText = 'Cancel', danger = false, onConfirm: confirm, onCancel: cancel }) {
+  const [closing, closeWith] = useModalClose();
+  const onConfirm = closeWith(confirm);
+  const onCancel = closeWith(cancel);
   return createPortal(
-    <div className="confirm-overlay" onClick={onCancel}>
+    <div className={`confirm-overlay${closing ? ' is-closing' : ''}`} onClick={onCancel}>
       <div
         className="confirm-content"
         onClick={e => e.stopPropagation()}

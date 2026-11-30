@@ -14,22 +14,20 @@ export default function SignInBanner({ onDismiss }) {
     <div style={{
       display: 'flex',
       alignItems: 'center',
-      gap: 10,
-      padding: '10px 16px',
-      background: 'var(--accent-dim)',
-      borderBottom: '1px solid var(--accent)',
+      gap: 4,
+      paddingLeft: 16,
+      borderBottom: '1px solid var(--border)',
       minHeight: 44,
     }}>
       <span style={{
         flex: 1,
-        fontSize: 12,
-        fontWeight: 700,
+        fontSize: 11,
+        fontWeight: 600,
         textTransform: 'uppercase',
-        letterSpacing: '0.06em',
-        color: 'var(--text-secondary)',
-        lineHeight: 1.4,
+        letterSpacing: '0.08em',
+        color: 'var(--text-muted)',
       }}>
-        Back up your data — sign in to keep your templates &amp; workouts safe
+        Back up your data
       </span>
 
       <button
@@ -37,12 +35,12 @@ export default function SignInBanner({ onDismiss }) {
         style={{
           flexShrink: 0,
           height: 44,
-          padding: '0 14px',
-          background: 'var(--accent)',
-          color: 'var(--accent-text)',
+          padding: '0 8px',
+          background: 'transparent',
+          color: 'var(--accent)',
           border: 'none',
           fontSize: 11,
-          fontWeight: 800,
+          fontWeight: 700,
           textTransform: 'uppercase',
           letterSpacing: '0.06em',
           cursor: 'pointer',

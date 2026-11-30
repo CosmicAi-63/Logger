@@ -71,36 +71,38 @@ Each wireframe maps to a source file with `@` markers for quick lookup.
 
 ```
 ┌─────────────────────────────────┐
+│ BACK UP YOUR DATA   SIGN IN   × │  ← one-line @SignInBanner (signed out only)
 │                                 │
-│  Workout                    [+] │  ← h1, + creates template
+│  Logger                         │  ← serif-italic coral title
+│  3 SESSIONS LOGGED              │  ← small label, hidden at 0
 │                                 │
-│  TEMPLATES                      │  ← section header
-│  ┌─────────────────────────┐    │
-│  │ Push Day           Edit │    │  ← card, tap → @ActiveWorkout
-│  │ 3 days ago · 4 exercises│    │
-│  └─────────────────────────┘    │
-│  ┌─────────────────────────┐    │
-│  │ Pull Day           Edit │    │  ← sorted oldest-completed first
-│  │ 1 week ago · 5 exercises│    │
-│  └─────────────────────────┘    │
+│  TEMPLATES              ⋮  [+]  │  ← ⋮ → sheet: Share All Templates
+│  ┌─────────────┐ ┌────────────┐ │     + → New Template / Quick Workout
+│  │ PULL A    ⋮ │ │ LEGS     ⋮ │ │  ← tap card → "Start?" preview → @ActiveWorkout
+│  │ NEVER       │ │ 6 DAYS AGO │ │     ⋮ → Edit Template / Share / Delete
+│  │ 3 EXERCISES │ │ 2 EXERCISES│ │  ← sorted oldest-completed first
+│  └─────────────┘ └────────────┘ │
 │                                 │
-│  HISTORY                        │  ← section header
-│  ┌─────────────────────────┐    │
-│  │ Push Day                │    │  ← tap → @WorkoutDetail
-│  │ Mon, Jun 14 · 4 exercises│   │
-│  └─────────────────────────┘    │
-│  ┌─────────────────────────┐    │
-│  │ Pull Day                │    │
-│  │ Sun, Jun 13 · 5 exercises│   │
-│  └─────────────────────────┘    │
+│  HISTORY                      ▴ │  ← open by default, tap to collapse
+│  Push A                       ⋮ │  ← tap row → @WorkoutDetail
+│  Thu, Nov 26 · 3 exercises      │
+│  ─────────────────────────────  │
+│  Legs                         ⋮ │
+│  Mon, Nov 23 · 2 exercises      │
 │                                 │
+│ PULL A                   RESUME │  ← minimized workout bar (when one is active)
+│ IN PROGRESS                     │
 │  ┌──────┬──────────┬────────┐   │
 │  │ Home │ Exercises│Settings│   │  ← @BottomNav
 │  └──────┴──────────┴────────┘   │
 └─────────────────────────────────┘
 ```
 
-**Empty state:** When no templates exist, show centered icon + "Create your first template to get started".
+**Empty state:** When no templates exist, show centered icon + "Create your first template".
+
+**Sign-in banner:** Slim one-line bar. Dismissing it with × hides it for good (`wl_signInBannerDismissed` in localStorage); sign-in stays available in Settings.
+
+**Tabs:** Switching tabs always opens the new tab scrolled to the top. Minimizing a workout opens the tabs at the top; Resume returns to the workout's previous scroll position.
 
 ---
 
@@ -190,11 +192,34 @@ red delete action. Minimum 1 set per exercise is enforced.
 
 **Checkbox rule:** Only renders when `weight !== ''` OR `reps !== ''` OR `set.completed`. Otherwise the space is blank.
 
-**Exercise reordering:** Long-press an exercise name, then drag it in place to any position (layout does not collapse). Tapping an exercise name opens its full history. The workout auto-scrolls near the top or bottom edge when needed. Text selection and the iOS long-press callout are disabled throughout an active workout so they cannot intercept the drag gesture.
+**Tap vs hold on an exercise name:** A quick tap opens @ExerciseHistory. Holding for 0.25s opens @MoveExercisesOverlay with that exercise already lifted under the finger, and the same press keeps dragging. Text selection and the iOS long-press callout are disabled so they cannot intercept the gesture.
 
-Move mode shows a compact, name-only exercise list. Enter it by choosing **Move Exercise** as the first item under the exercise menu's Actions section. Reorder by dragging a name or by tapping the destination for the selected exercise, then tap **Done**.
+**Rest timers:** No timer row is shown under a set until it is checked; the @RestTimer then appears under that set. The rest length is set from the exercise menu (Rest Timer).
 
-The sticky active-workout header always reserves the device's top safe area, including in move mode, so its title and actions never overlap the iPhone status indicators.
+The sticky active-workout header always reserves the device's top safe area, so its title and actions never overlap the iPhone status indicators.
+
+---
+
+### @MoveExercisesOverlay — `src/components/MoveExercisesOverlay.jsx`
+
+```
+┌─────────────────────────────────┐
+│  MOVE EXERCISE           CANCEL │
+│  ─────────────────────────────  │
+│                                 │  ← list is offset so the held row
+│ ╱DUMBBELL ROW                 ☰╱│  ← lifted row: surface card with shadow,
+│                                 │     scale 1.02, tilted 0.6°; empty gap
+│  BARBELL BENT-OVER ROW        ☰ │     is where it will land
+│  ─────────────────────────────  │
+│  CABLE LAT PULLDOWN           ☰ │
+│  ─────────────────────────────  │
+└─────────────────────────────────┘
+```
+
+- **Open:** hold an exercise name (lifted immediately) or ⋮ → Move Exercise (nothing lifted; press any row to pick it up).
+- **Motion** (based on transitions.dev "To-do reorder"): rows fly up from their card positions into the compact list. The held row tracks the finger 1:1, lifted with a slight scale and tilt. Rows it passes shift exactly one slot (220ms). Auto-scroll near the top/bottom edge. Respects `prefers-reduced-motion`.
+- **Drop:** on release the row lands in its slot, untilting and settling to full size (260ms). Then the order commits and the list fades back into the workout. The moved card scrolls into view with a brief coral tint. Running rest timers follow their exercise and keep counting.
+- **Cancel** (or Escape) closes without moving anything.
 
 ---
 
@@ -251,21 +276,16 @@ Does NOT start on drop sets, on a set followed by a drop set, or mid-superset. N
 
 ```
 ┌─────────────────────────────────┐
-│  Flat Barbell Bench Press    ×  │  ← slide-up modal
+│  DUMBBELL ROW                 × │  ← slide-up modal, no group headers
+│  ↕  MOVE EXERCISE               │  ← opens @MoveExercisesOverlay
+│  ↻  REPLACE EXERCISE            │
+│  ↔  CREATE SUPERSET             │
 │                                 │
-│  NOTES                          │
-│  📝 Add Note                    │
-│  📌 Add Sticky Note             │
-│  ─────────────────────────────  │
-│  ACTIONS                        │
-│  🔄 Replace Exercise            │
-│  🔗 Create Superset             │
-│  🗑️ Remove Exercise     (red)   │
-│  ─────────────────────────────  │
-│  PREFERENCES                    │
-│  ⚖️ Weight Unit: lbs            │
-│  🏋️ Bar Type                    │
-│  ⏱️ Rest Timer                  │
+│  ✎  ADD NOTE                    │  ← note sheet has a "show on every
+│  ⏱  REST TIMER · 2:00           │     future workout" (sticky) toggle
+│  ⚖  WEIGHT & BAR · LBS          │  ← one sheet: unit + bar type
+│                                 │
+│  ✕  REMOVE EXERCISE      (red)  │  ← destructive action last
 └─────────────────────────────────┘
 ```
 
@@ -274,30 +294,31 @@ Does NOT start on drop sets, on a set followed by a drop set, or mid-superset. N
 ### @ExercisePicker — `src/components/ExercisePicker.jsx`
 
 ```
-┌─────────────────────────────────┐
-│  Select Exercise             ×  │  ← slide-up modal
-│                                 │
-│  ┌─────────────────────────┐    │
-│  │ Search exercises...     │    │  ← auto-focus
-│  └─────────────────────────┘    │
-│                                 │
-│  [All] [Chest] [Back] [Shld...] │  ← horizontal scroll chips
-│                                 │
-│  CHEST                          │  ← sticky group header
-│  Flat Barbell Bench Press       │
-│  Flat Dumbbell Bench Press      │
-│  ────────────────────────────   │
-│  Incline Barbell Bench Press    │
-│  ────────────────────────────   │
-│  ...                            │
-│                                 │
-│  BACK                           │
-│  Barbell Bent-Over Row          │
-│  ...                            │
-└─────────────────────────────────┘
+        (safe area top + 24px)
+ ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  ← centered card, 2px coral top line,
+ ┃ ADD EXERCISES               × ┃     blurred backdrop (.eh-overlay/.eh-card)
+ ┃ ┌───────────────────────────┐ ┃
+ ┃ │ 🔍 Search                 │ ┃
+ ┃ └───────────────────────────┘ ┃
+ ┃ [ALL] [CHEST] [BACK] [SHLD…]  ┃  ← horizontal scroll chips, active = coral
+ ┃───────────────────────────────┃
+ ┃ + CREATE CUSTOM EXERCISE      ┃
+ ┃ CHEST                         ┃  ← sticky group header
+ ┃ Flat Barbell Bench Press  [1] ┃  ← selected: coral square, pick order
+ ┃ Flat Dumbbell Bench Press [ ] ┃
+ ┃ Incline Barbell Bench…    [2] ┃
+ ┃ ...                           ┃  ← list scrolls inside the card
+ ┃───────────────────────────────┃
+ ┃ [     ADD 2 EXERCISES       ] ┃  ← slides up once ≥1 is selected
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+        (safe area bottom + 24px)
 ```
 
-Tap an exercise → adds it, closes picker. Muscle group chips filter the list. Search is case-insensitive substring match.
+**Adding (workout and template, `multiple`):** tap a row to select it, tap again to deselect. The coral square shows the order they'll be added. Nothing is added until **Add N exercises**; × or a backdrop tap closes without adding. **Single choice** (Replace, past-workout editor): the first tap picks and closes, no checkboxes; the title reads "Select Exercise". Muscle group chips filter the list. Search is case-insensitive substring match.
+
+**Safe area:** the card is inset by `--safe-top` / `--safe-bottom` (see index.css), so it never sits under the notch, Dynamic Island or home bar. All popups and sheets use the same tokens.
+
+**+ Create Custom Exercise** expands an inline form: name, then **Muscle Groups · pick any** (multi-select chips via `MuscleGroupChips.jsx`; at least one stays on; the first picked is the primary). An exercise with several groups is listed under each of them, and a group filter matches any of them.
 
 ---
 
@@ -376,7 +397,7 @@ Read-only. Notes (regular + sticky) shown in yellow boxes if present.
 │                                 │
 │  [All] [Chest] [Back] [Shld...] │  ← filter chips
 │                                 │
-│  CHEST (15)                     │
+│  CHEST (15)                     │  ← group header; rows are name only
 │  Flat Barbell Bench Press       │
 │  ────────────────────────────   │
 │  Flat Dumbbell Bench Press      │
@@ -390,6 +411,8 @@ Read-only. Notes (regular + sticky) shown in yellow boxes if present.
 │  Edit / Delete buttons          │
 └─────────────────────────────────┘
 ```
+
+**New / Edit Exercise sheet:** name field, **Muscle Groups · pick any** (multi-select), Cancel / Create. Custom exercises store `muscleGroups: [...]`, and `muscleGroup` keeps the first one for older data. An exercise appears under every group it targets.
 
 ---
 
@@ -415,15 +438,14 @@ Read-only. Notes (regular + sticky) shown in yellow boxes if present.
 │  │ [Import Backup]         │    │
 │  └─────────────────────────┘    │
 │                                 │
-│  ┌─────────────────────────┐    │
-│  │ FEEDBACK                │    │
-│  │ ┌─────────────────────┐ │    │
-│  │ │ Report a bug or     │ │    │  ← textarea, max 1000 chars
-│  │ │ request a feature…  │ │    │
-│  │ └─────────────────────┘ │    │
-│  │ [   SEND FEEDBACK   ]   │    │  ← inserts into Supabase
-│  │ FEEDBACK SENT           │    │  ← green confirm / red error
-│  └─────────────────────────┘    │
+│  MORE                         ▾ │  ← collapsed by default; opens:
+│    [Recover Lost Workouts]      │
+│    FEEDBACK                     │
+│    ┌─────────────────────────┐  │
+│    │ Report a bug or         │  │  ← textarea, max 1000 chars
+│    │ request a feature…      │  │
+│    └─────────────────────────┘  │
+│    [   SEND FEEDBACK   ]        │  ← inserts into Supabase
 │                                 │
 │  By using this app you agree    │
 │  to these Terms of Service      │  ← underlined links open
@@ -445,11 +467,13 @@ Slide-up modal (same shell as @ConfirmDialog) rendering Terms of Service or Priv
 ┌──────────┬──────────┬──────────┐
 │  🏠 Home │ 🏋 Exer. │ ⚙ Sett. │  ← 56px + safe area
 └──────────┴──────────┴──────────┘
-Active tab = purple. Hidden during @ActiveWorkout.
+Active tab = coral. Hidden during @ActiveWorkout.
+When a workout is minimized, a labelled bar sits above the tabs:
+"PULL A / IN PROGRESS ……… RESUME". Tap it or swipe it up to resume.
 ```
 
 #### @RestTimer — `src/components/RestTimer.jsx`
-Circular progress ring (96×96), purple stroke, countdown center text, "Skip" below.
+Shown only while a rest is running: small progress ring with countdown, "Rest", and Skip. Counts down to a fixed end time, so it stays accurate in the background and when the exercise is moved.
 
 #### @UndoToast — `src/components/UndoToast.jsx`
 ```
@@ -468,8 +492,34 @@ Fixed bottom, above nav. Auto-dismisses after 5s.
 │                                 │
 │  [  Cancel  ] [  Confirm  ]     │
 └─────────────────────────────────┘
-Slide-up modal with dark overlay.
+Centered modal with dark overlay.
 ```
+
+**Modal motion (all centered popups):** @ConfirmDialog, @IncompleteWorkoutDialog, @ExerciseHistory, What's New, Update Available and Update Template all open by scaling 0.96→1 with a fade (250ms). They close by dipping back to 0.96 and fading (150ms), both on `cubic-bezier(0.22, 1, 0.36, 1)` (transitions.dev "Modal open/close"). The close animation is handled by `useModalClose.js`. @ExercisePicker uses the centered-card motion. Bottom sheets (⋮ menus, @ExerciseMenu, Home menus, create exercise, sign-in, legal) use the same motion, scaling from their bottom edge. Inline sheets use `Sheet.jsx`. Backdrop taps and ×/Cancel/Done animate the close; a menu action that navigates or opens something else closes immediately.
+
+**No text selection in popups:** text in any popup can't be selected or long-pressed. Only text fields (search, exercise name, notes) stay selectable.
+
+#### @ExerciseHistory — `src/components/ExerciseHistory.jsx`
+```
+┌─────────────────────────────────┐  ← 2px coral top edge, centered,
+│  BACK                        ×  │     blurred dark backdrop
+│  BARBELL BENT-OVER ROW          │
+├──────────┬──────────┬───────────┤
+│  155 lbs │   10     │    4      │  ← serif italic; best weight coral
+│  BEST WT │ BEST REPS│ SESSIONS  │
+├──────────┴──────────┴───────────┤
+│  NOV 23          Pull A · 6d ago│  ← body scrolls; sessions stagger in
+│  W   95 lbs  ×  10              │
+│  2  155 lbs  ×  8            ✦  │  ← ✦ on sets at the best weight
+│  D  135 lbs  ×  10              │
+│  ─────────────────────────────  │
+│  NOV 16          Pull A · 13d.. │
+└─────────────────────────────────┘
+Opened by a quick tap on an exercise name (@ActiveWorkout, @ExercisesScreen).
+Closes via ×, backdrop tap or Escape.
+```
+
+**Typed set numbers (@ActiveWorkout):** as you type on the numpad, only the newly entered digit fades in and rises 4px (200ms). Replacing a value animates the whole new value, and deleting doesn't animate (`RiseNumber.jsx`).
 
 #### @IncompleteWorkoutDialog — `src/components/IncompleteWorkoutDialog.jsx`
 ```
@@ -485,5 +535,5 @@ Slide-up modal with dark overlay.
 │        Go Back                  │  ← text-only, returns to workout
 └─────────────────────────────────┘
 Shown when tapping Finish with unchecked sets.
-Dark overlay, same slide-up style as ConfirmDialog.
+Dark overlay, same centered style and motion as ConfirmDialog.
 ```
