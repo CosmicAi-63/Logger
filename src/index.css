@@ -473,6 +473,48 @@ a {
   color: var(--text-muted);
 }
 
+/* Workout summary: save the new exercise order back to the template. */
+.order-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 32px;
+  background: var(--accent-dim);
+  box-shadow: inset 2px 0 0 var(--accent);
+  animation: fadeIn 0.25s ease-out;
+}
+.order-card-btn {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.order-card-done {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  animation: fadeIn 0.2s ease-out;
+}
+
+/* The exercise you held to open the list: coral edge so you can find it. */
+.move-row.is-picked {
+  background: var(--accent-dim);
+  box-shadow: inset 2px 0 0 var(--accent);
+  padding-left: 12px;
+}
+.move-row.is-picked .move-handle {
+  color: var(--accent);
+}
+
 /* Reorder motion (transitions.dev "To-do reorder"): the held row tracks the
    finger 1:1, lifted with a slight scale and tilt; the rows it passes shift
    exactly one slot; on release it lands in its slot before the order commits. */

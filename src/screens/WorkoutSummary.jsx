@@ -6,7 +6,7 @@ import { shareWorkout } from '../utils/share.js';
 
 export default function WorkoutSummary({ workout, onDone }) {
   const { setEditingWorkout } = useContext(AppContext);
-  const [saveOrder, setSaveOrder] = useState(false);
+  const [orderSaved, setOrderSaved] = useState(false);
   const allExercises = getExercises();
   const getExName = (id) => allExercises.find(e => e.id === id)?.name || id;
 
@@ -44,25 +44,31 @@ export default function WorkoutSummary({ workout, onDone }) {
     return prList;
   }, [workout]);
 
-  const handleDone = () => {
-    if (saveOrder && workout.templateId) {
-      const templates = getTemplates();
-      const template = templates.find(t => t.id === workout.templateId);
-      if (template) {
-        template.exercises = workout.exercises.map(ex => {
-          const existing = template.exercises.find(te => te.exerciseId === ex.exerciseId);
-          return existing || {
-            exerciseId: ex.exerciseId,
-            defaultSets: ex.sets.length,
-            restTimerSeconds: null,
-            weightUnit: null,
-            barType: null,
-          };
-        });
-        saveTemplate(template);
-      }
+  // The template in this workout's order, including exercises added during it.
+  // Template exercises you skipped stay at their old position; nothing is removed.
+  const reordered = useMemo(() => {
+    const template = workout.templateId && getTemplates().find(t => t.id === workout.templateId);
+    if (!template) return null;
+    const list = [];
+    for (const ex of workout.exercises) {
+      if (list.some(e => e.exerciseId === ex.exerciseId)) continue;
+      list.push(template.exercises.find(te => te.exerciseId === ex.exerciseId) || {
+        exerciseId: ex.exerciseId,
+        defaultSets: ex.sets.length,
+        restTimerSeconds: null,
+        weightUnit: null,
+        barType: null,
+      });
     }
-    onDone();
+    template.exercises.forEach((te, i) => {
+      if (!list.some(e => e.exerciseId === te.exerciseId)) list.splice(Math.min(i, list.length), 0, te);
+    });
+    return { template, list };
+  }, [workout]);
+
+  const handleSaveOrder = () => {
+    saveTemplate({ ...reordered.template, exercises: reordered.list });
+    setOrderSaved(true);
   };
 
   const completedSets = workout.exercises.reduce((sum, ex) =>
@@ -115,22 +121,23 @@ export default function WorkoutSummary({ workout, onDone }) {
         gridTemplateColumns: '1fr 1fr 1fr',
         gap: 1,
         background: 'var(--border)',
-        marginBottom: 32,
+        marginBottom: 24,
         border: '1px solid var(--border)',
       }}>
         {stats.map(stat => (
           <div key={stat.label} style={{
             background: 'var(--surface)',
             textAlign: 'center',
-            padding: '20px 8px',
+            padding: '10px 6px',
           }}>
             <div style={{
-              fontSize: 24,
+              fontSize: 16,
               fontWeight: 800,
-              letterSpacing: '-0.02em',
-              lineHeight: 1,
+              letterSpacing: '-0.01em',
+              lineHeight: 1.2,
               fontVariantNumeric: 'tabular-nums',
-              marginBottom: 6,
+              whiteSpace: 'nowrap',
+              marginBottom: 2,
             }}>
               {stat.value}
             </div>
@@ -138,6 +145,25 @@ export default function WorkoutSummary({ workout, onDone }) {
           </div>
         ))}
       </div>
+
+      {/* Save exercise order back to the template */}
+      {reordered && (
+        <div className="order-card">
+          {orderSaved ? (
+            <div className="order-card-done">✓ Order saved to {reordered.template.name}</div>
+          ) : (
+            <>
+              <div style={{ minWidth: 0 }}>
+                <div className="label" style={{ margin: '0 0 4px', color: 'var(--accent)' }}>Exercise order</div>
+                <div style={{ fontSize: 14, color: 'var(--text-secondary)' }}>
+                  Use this workout's exercises and order next time you start {reordered.template.name}?
+                </div>
+              </div>
+              <button className="order-card-btn" onClick={handleSaveOrder}>Save order</button>
+            </>
+          )}
+        </div>
+      )}
 
       {/* PRs */}
       {prs.length > 0 && (
@@ -206,41 +232,6 @@ export default function WorkoutSummary({ workout, onDone }) {
         ))}
       </div>
 
-      {/* Save Order Toggle */}
-      {workout.orderChanged && (
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          padding: '16px 0',
-          borderTop: '1px solid var(--border)',
-          borderBottom: '1px solid var(--border)',
-          marginBottom: 24,
-        }}>
-          <span style={{ fontSize: 14 }}>Save new exercise order?</span>
-          <button
-            onClick={() => setSaveOrder(!saveOrder)}
-            style={{
-              width: 48,
-              height: 28,
-              background: saveOrder ? 'var(--accent)' : 'var(--border)',
-              position: 'relative',
-              transition: 'background 0.2s',
-            }}
-          >
-            <div style={{
-              width: 22,
-              height: 22,
-              background: saveOrder ? 'var(--accent-text)' : 'var(--text-muted)',
-              position: 'absolute',
-              top: 3,
-              left: saveOrder ? 23 : 3,
-              transition: 'left 0.2s, background 0.2s',
-            }} />
-          </button>
-        </div>
-      )}
-
       <button
         onClick={() => setEditingWorkout(workout)}
         style={{
@@ -277,7 +268,7 @@ export default function WorkoutSummary({ workout, onDone }) {
         Share Workout
       </button>
 
-      <button className="btn btn-primary" style={{ width: '100%' }} onClick={handleDone}>
+      <button className="btn btn-primary" style={{ width: '100%' }} onClick={onDone}>
         Done
       </button>
     </div>

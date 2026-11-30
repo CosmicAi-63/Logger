@@ -7,17 +7,18 @@ const MAX_SPEED = 12;
 const CLOSE_MS = 260;
 const SETTLE_MS = 260; // matches --reorder-drop
 
-// Compact, name-only list for reordering exercises.
-// `initial` = { index, y } when opened by long-press: that row starts lifted under the finger
-// and the same press keeps dragging. `initial` = null when opened from the menu.
+// Compact, name-only list for reordering exercises. Always opens at the top of the screen.
+// `initial` = { index } when opened by holding an exercise name: that row is marked so you
+// can see which one you held. `initial` = null when opened from the menu.
 export default function MoveExercisesOverlay({ names: liveNames, originRects, initial, onDrop, onClose, getCardTops }) {
   // Frozen at open: rows keep their labels while they animate after the drop commits.
   const [names] = useState(liveNames);
-  const [drag, setDrag] = useState(() => initial && { from: initial.index, y: initial.y, grab: ROW_H / 2 });
-  const [slot, setSlot] = useState(initial ? initial.index : null);
+  const [drag, setDrag] = useState(null);
+  const [slot, setSlot] = useState(null);
+  const [picked, setPicked] = useState(initial ? initial.index : null);
   const [closing, setClosing] = useState(false);
+  const overlayRef = useRef(null);
   const listRef = useRef(null);
-  const spacerRef = useRef(null);
   const rowsRef = useRef(null);
   const rowEls = useRef([]);
   const dragRef = useRef(drag);
@@ -32,15 +33,13 @@ export default function MoveExercisesOverlay({ names: liveNames, originRects, in
     return Math.max(0, Math.min(names.length - 1, raw));
   }, [names.length]);
 
-  // Place the list so the held row sits under the finger, then fly every row
-  // up from its card's position on the workout screen (collapse motion).
+  // The list starts at the top; if the held row is below the fold, scroll it into view.
+  // Then fly every row up from its card's position on the workout screen (collapse motion).
   useLayoutEffect(() => {
     const list = listRef.current;
-    const listTop = list.getBoundingClientRect().top;
     if (initial) {
-      const offset = initial.y - ROW_H / 2 - listTop - initial.index * ROW_H;
-      if (offset >= 0) spacerRef.current.style.height = `${offset}px`;
-      else list.scrollTop = -offset;
+      const rowBottom = (initial.index + 1) * ROW_H;
+      if (rowBottom > list.clientHeight) list.scrollTop = rowBottom - list.clientHeight / 2;
     }
     // FLIP: start each row at its card's position, force a reflow, then let it
     // transition to its place in the list. No rAF, so it can't stall in a hidden tab.
@@ -157,12 +156,22 @@ export default function MoveExercisesOverlay({ names: liveNames, originRects, in
     return () => window.removeEventListener('keydown', onKey);
   }, [close]);
 
+  // iOS: stop Safari from treating a drag here as a page scroll, which cancels the
+  // pointer and ends the drag. Needs a non-passive listener, so not a React prop.
+  useEffect(() => {
+    const el = overlayRef.current;
+    const block = (e) => { if (e.cancelable) e.preventDefault(); };
+    el.addEventListener('touchmove', block, { passive: false });
+    return () => el.removeEventListener('touchmove', block);
+  }, []);
+
   const pickUp = (i, e) => {
     if (drag || closing) return;
     e.preventDefault();
     const rowTop = rowEls.current[i].getBoundingClientRect().top;
     setDrag({ from: i, y: e.clientY, grab: e.clientY - rowTop });
     setSlot(i);
+    setPicked(null);
     if (navigator.vibrate) navigator.vibrate(15);
   };
 
@@ -176,19 +185,18 @@ export default function MoveExercisesOverlay({ names: liveNames, originRects, in
   };
 
   return createPortal(
-    <div className={`move-overlay${closing ? ' closing' : ''}`}>
+    <div ref={overlayRef} className={`move-overlay${closing ? ' closing' : ''}`}>
       <div className="safe-area-top move-header">
-        <span className="label" style={{ margin: 0 }}>Move Exercise</span>
+        <span className="label" style={{ margin: 0 }}>Drag to reorder</span>
         <button onClick={() => close(null)} className="move-cancel">Cancel</button>
       </div>
       <div ref={listRef} className="move-list">
-        <div ref={spacerRef} />
         <div ref={rowsRef} style={{ position: 'relative', height: names.length * ROW_H }}>
           {names.map((name, i) => (
             <div
               key={i}
               ref={el => { rowEls.current[i] = el; }}
-              className="move-row"
+              className={`move-row${picked === i ? ' is-picked' : ''}`}
               onPointerDown={(e) => pickUp(i, e)}
               style={{
                 transform: `translateY(${positionOf(i) * ROW_H}px)`,
@@ -200,7 +208,7 @@ export default function MoveExercisesOverlay({ names: liveNames, originRects, in
             </div>
           ))}
         </div>
-        <div style={{ height: '50dvh' }} />
+        <div style={{ height: 'calc(var(--safe-bottom) + 24px)' }} />
       </div>
       {drag && !closing && (
         <div

@@ -194,7 +194,7 @@ and never reveals delete, even if the finger drifts sideways.
 
 **Checkbox rule:** Only renders when `weight !== ''` OR `reps !== ''` OR `set.completed`. Otherwise the space is blank.
 
-**Tap vs hold on an exercise name:** A quick tap opens @ExerciseHistory. Holding for 0.25s opens @MoveExercisesOverlay with that exercise already lifted under the finger, and the same press keeps dragging. Text selection and the iOS long-press callout are disabled so they cannot intercept the gesture.
+**Tap vs hold on an exercise name:** A quick tap opens @ExerciseHistory. Holding for 0.25s opens @MoveExercisesOverlay at the top of the screen with that exercise marked in coral; lift your finger, then drag any row. On touch screens the hold uses touch events (iOS Safari can cancel pointer events mid-hold). Text selection and the iOS long-press callout are disabled so they cannot intercept the gesture.
 
 **Rest timers:** No timer row is shown under a set until it is checked; the @RestTimer then appears under that set. The rest length is set from the exercise menu (Rest Timer).
 
@@ -206,19 +206,24 @@ The sticky active-workout header always reserves the device's top safe area, so 
 
 ```
 ┌─────────────────────────────────┐
-│  MOVE EXERCISE           CANCEL │
+│  DRAG TO REORDER         CANCEL │
+│  ─────────────────────────────  │  ← list always starts at the top
+│  BARBELL BENT-OVER ROW        ☰ │
 │  ─────────────────────────────  │
-│                                 │  ← list is offset so the held row
-│ ╱DUMBBELL ROW                 ☰╱│  ← lifted row: surface card with shadow,
-│                                 │     scale 1.02, tilted 0.6°; empty gap
-│  BARBELL BENT-OVER ROW        ☰ │     is where it will land
-│  ─────────────────────────────  │
+│ ▌DUMBBELL ROW                 ☰ │  ← the exercise you held: coral edge +
+│  ─────────────────────────────  │     tint, coral handle
 │  CABLE LAT PULLDOWN           ☰ │
 │  ─────────────────────────────  │
 └─────────────────────────────────┘
+
+While dragging:
+│ ╱DUMBBELL ROW                 ☰╱│  ← lifted row: surface card with shadow,
+│                                 │     scale 1.02, tilted 0.6°; empty gap
+│                                 │     is where it will land
 ```
 
-- **Open:** hold an exercise name (lifted immediately) or ⋮ → Move Exercise (nothing lifted; press any row to pick it up).
+- **Open:** hold an exercise name (that row is marked) or ⋮ → Move Exercise (nothing marked). Either way, press any row to pick it up. If the held exercise is below the fold, the list scrolls it into view.
+- **iOS:** a non-passive `touchmove` listener on the overlay stops Safari turning the drag into a scroll, which would cancel it.
 - **Motion** (based on transitions.dev "To-do reorder"): rows fly up from their card positions into the compact list. The held row tracks the finger 1:1, lifted with a slight scale and tilt. Rows it passes shift exactly one slot (220ms). Auto-scroll near the top/bottom edge. Respects `prefers-reduced-motion`.
 - **Drop:** on release the row lands in its slot, untilting and settling to full size (260ms). Then the order commits and the list fades back into the workout. The moved card scrolls into view with a brief coral tint. Running rest timers follow their exercise and keep counting.
 - **Cancel** (or Escape) closes without moving anything.
@@ -337,6 +342,11 @@ Does NOT start on drop sets, on a set followed by a drop set, or mid-superset. N
 │  │Duration│Exercises│ Sets  │   │
 │  └────────┴────────┴────────┘   │
 │                                 │
+│ ▌EXERCISE ORDER                 │  ← after every template workout. One tap
+│ ▌Use this workout's   [SAVE     │     saves it → "✓ Order saved to Legs".
+│ ▌exercises and order   ORDER]   │     Writes this workout's order and adds
+│ ▌next time…?                    │     exercises you added; template exercises
+│                                 │     you skipped keep their slot (never removed).
 │  PERSONAL RECORDS 🏆            │
 │  ┌─────────────────────────┐    │
 │  │ Bench Press    135 lbs  │    │
@@ -347,10 +357,6 @@ Does NOT start on drop sets, on a set followed by a drop set, or mid-superset. N
 │  │ Flat Barbell Bench Press│    │
 │  │ 1. 135 lbs × 10        │    │
 │  │ 2. 135 lbs × 8         │    │
-│  └─────────────────────────┘    │
-│                                 │
-│  ┌─────────────────────────┐    │  ← only if order changed
-│  │ Save new order?  [═══] │    │
 │  └─────────────────────────┘    │
 │                                 │
 │  [          Done          ]     │  ← purple CTA

@@ -33,7 +33,6 @@ export default function ActiveWorkout() {
   const cardRefs = useRef([]);
   const longPressTimer = useRef(null);
   const pressStart = useRef({ x: 0, y: 0 });
-  const lastPointerY = useRef(0);
   const movedTo = useRef(null);
 
   const settings = getSettings();
@@ -262,34 +261,42 @@ export default function ActiveWorkout() {
     setPressingIdx(null);
   };
 
-  // Tap an exercise name → history. Hold it → move list, with that exercise lifted under the finger.
-  const handleNamePointerDown = (exIdx, e) => {
-    if (e.button !== 0) return;
-    pressStart.current = { x: e.clientX, y: e.clientY };
-    lastPointerY.current = e.clientY;
+  // Tap an exercise name → history. Hold it → move list (opens at the top, held exercise marked).
+  // Touch uses touch events: iOS Safari can cancel a pointer mid-hold, touch events it can't.
+  const startPress = (exIdx, x, y) => {
+    pressStart.current = { x, y };
     setPressingIdx(exIdx);
     longPressTimer.current = setTimeout(() => {
       longPressTimer.current = null;
       setPressingIdx(null);
       if (navigator.vibrate) navigator.vibrate(20);
-      openMove({ index: exIdx, y: lastPointerY.current });
+      openMove({ index: exIdx });
     }, LONG_PRESS_MS);
   };
 
-  const handleNamePointerMove = (e) => {
-    lastPointerY.current = e.clientY;
+  const movePress = (x, y) => {
     if (!longPressTimer.current) return;
-    const dx = e.clientX - pressStart.current.x;
-    const dy = e.clientY - pressStart.current.y;
-    if (Math.hypot(dx, dy) > 10) cancelLongPress();
+    if (Math.hypot(x - pressStart.current.x, y - pressStart.current.y) > 10) cancelLongPress();
   };
 
-  const handleNamePointerUp = (exIdx) => {
+  const endPress = (exIdx) => {
     if (!longPressTimer.current) return;
     cancelLongPress();
     const info = allExercises.find(e => e.id === workout.exercises[exIdx]?.exerciseId);
     if (info) setHistoryExercise(info);
   };
+
+  const nameHandlers = (exIdx) => ({
+    onTouchStart: (e) => { const t = e.touches[0]; startPress(exIdx, t.clientX, t.clientY); },
+    onTouchMove: (e) => { const t = e.touches[0]; movePress(t.clientX, t.clientY); },
+    onTouchEnd: (e) => { e.preventDefault(); endPress(exIdx); },
+    onTouchCancel: cancelLongPress,
+    onPointerDown: (e) => { if (e.pointerType !== 'touch' && e.button === 0) startPress(exIdx, e.clientX, e.clientY); },
+    onPointerMove: (e) => { if (e.pointerType !== 'touch') movePress(e.clientX, e.clientY); },
+    onPointerUp: (e) => { if (e.pointerType !== 'touch') endPress(exIdx); },
+    onPointerLeave: (e) => { if (e.pointerType !== 'touch') cancelLongPress(); },
+    onContextMenu: (e) => e.preventDefault(),
+  });
 
   const handleMoveDrop = useCallback((from, to) => {
     setActiveWorkout(prev => ({ ...prev, exercises: moveItem(prev.exercises, from, to) }));
@@ -453,12 +460,7 @@ export default function ActiveWorkout() {
                       flex: 1,
                       padding: '12px 0',
                     }}
-                    onPointerDown={(e) => handleNamePointerDown(exIdx, e)}
-                    onPointerMove={handleNamePointerMove}
-                    onPointerUp={() => handleNamePointerUp(exIdx)}
-                    onPointerCancel={cancelLongPress}
-                    onPointerLeave={cancelLongPress}
-                    onContextMenu={(e) => e.preventDefault()}
+                    {...nameHandlers(exIdx)}
                   >
                     {getExName(ex.exerciseId)}
                   </div>
