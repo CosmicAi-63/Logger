@@ -445,21 +445,34 @@ function TemplateSetRow({ set, setIdx, onUpdateType, onDelete, canDelete }) {
   const [showTypeMenu, setShowTypeMenu] = useState(false);
   const [typeMenuPos, setTypeMenuPos] = useState({ top: 0, left: 0 });
 
+  // Lock each touch to one axis: a mostly-vertical move is a scroll and never swipes.
+  const startY = useRef(0);
+  const axis = useRef(null);
+
   const handleTouchStart = (e) => {
     startX.current = e.touches[0].clientX;
+    startY.current = e.touches[0].clientY;
+    axis.current = null;
     setSwiping(true);
   };
 
   const handleTouchMove = (e) => {
-    if (!swiping) return;
-    const diff = startX.current - e.touches[0].clientX;
-    setSwipeX(Math.max(0, Math.min(diff, 100)));
+    if (!swiping || axis.current === 'y') return;
+    const dx = startX.current - e.touches[0].clientX;
+    const dy = e.touches[0].clientY - startY.current;
+    if (!axis.current) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      axis.current = Math.abs(dx) > Math.abs(dy) * 2 ? 'x' : 'y';
+      if (axis.current === 'y') return;
+    }
+    setSwipeX(Math.max(0, Math.min(dx, 100)));
   };
 
   const handleTouchEnd = () => {
-    if (swipeX > 60 && canDelete) onDelete();
+    if (axis.current === 'x' && swipeX > 60 && canDelete) onDelete();
     setSwipeX(0);
     setSwiping(false);
+    axis.current = null;
   };
 
   const setTypeColor = SET_TYPE_COLORS[set.setType] || 'var(--text)';
