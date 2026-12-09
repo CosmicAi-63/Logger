@@ -4,7 +4,16 @@ A free, open-source alternative to the Strong app. Log your lifts, track your hi
 
 **Open it:** https://cosmicai-63.github.io/Logger/
 
-<!-- Screenshots + demo video go here -->
+<p align="center">
+  <img src="docs/media/demo.gif" width="300" alt="Building a Push Day template, logging sets with last time's numbers, and hitting a bench press PR">
+</p>
+
+<p align="center">
+  <img src="docs/media/home.png" width="190" alt="Home screen with templates and history">
+  <img src="docs/media/picker.png" width="190" alt="Exercise picker with search and muscle filters">
+  <img src="docs/media/workout.png" width="190" alt="Logging sets with the rest timer running">
+  <img src="docs/media/summary.png" width="190" alt="Workout summary with a new PR">
+</p>
 
 ## Put it on your iPhone
 
