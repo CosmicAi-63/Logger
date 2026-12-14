@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import AnchoredMenu from '../components/AnchoredMenu.jsx';
 import { getExercises } from '../data/db.js';
 import ExercisePicker from '../components/ExercisePicker.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
@@ -376,7 +377,7 @@ function TemplateExerciseMenu({ exercise, exerciseIdx, exerciseCount, getExName,
   const [closing, closeWith] = useModalClose();
   const onClose = closeWith(closeNow);
   return createPortal(
-    <div className={`modal-overlay${closing ? ' is-closing' : ''}`} onClick={onClose}>
+    <div className={`modal-overlay is-centered${closing ? ' is-closing' : ''}`} onClick={onClose}>
       <div className="modal-content" onClick={e => e.stopPropagation()}>
         <div style={{
           display: 'flex',
@@ -442,8 +443,7 @@ function TemplateSetRow({ set, setIdx, onUpdateType, onDelete, canDelete }) {
   const [swiping, setSwiping] = useState(false);
   const [swipeX, setSwipeX] = useState(0);
   const startX = useRef(0);
-  const [showTypeMenu, setShowTypeMenu] = useState(false);
-  const [typeMenuPos, setTypeMenuPos] = useState({ top: 0, left: 0 });
+  const [typeMenuAnchor, setTypeMenuAnchor] = useState(null);
 
   // Lock each touch to one axis: a mostly-vertical move is a scroll and never swipes.
   const startY = useRef(0);
@@ -517,13 +517,8 @@ function TemplateSetRow({ set, setIdx, onUpdateType, onDelete, canDelete }) {
           <button
             onClick={(e) => {
               e.stopPropagation();
-              const rect = e.currentTarget.getBoundingClientRect();
-              const menuWidth = 130;
-              const menuHeight = 176;
-              const left = Math.min(rect.right + 4, window.innerWidth - menuWidth - 8);
-              const top = Math.min(rect.top, window.innerHeight - menuHeight - 8);
-              setTypeMenuPos({ top, left });
-              setShowTypeMenu(!showTypeMenu);
+              const el = e.currentTarget;
+                setTypeMenuAnchor(cur => (cur ? null : el));
             }}
             style={{
               width: '100%',
@@ -549,49 +544,20 @@ function TemplateSetRow({ set, setIdx, onUpdateType, onDelete, canDelete }) {
         </div>
       </div>
 
-      {showTypeMenu && (
-        <>
-          <div
-            style={{ position: 'fixed', inset: 0, zIndex: 90 }}
-            onClick={() => setShowTypeMenu(false)}
-          />
-          <div style={{
-            position: 'fixed',
-            top: typeMenuPos.top,
-            left: typeMenuPos.left,
-            zIndex: 100,
-            background: 'var(--surface)',
-            border: '1px solid var(--border)',
-            boxShadow: 'var(--shadow)',
-            padding: 4,
-            display: 'flex',
-            flexDirection: 'column',
-            minWidth: 120,
-          }}>
-            {SET_TYPES.map(t => (
-              <button
-                key={t.value}
-                onClick={() => {
-                  onUpdateType(t.value);
-                  setShowTypeMenu(false);
-                }}
-                style={{
-                  padding: '10px 12px',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  color: t.color,
-                  background: set.setType === t.value ? 'var(--highlight)' : 'transparent',
-                  textAlign: 'left',
-                  whiteSpace: 'nowrap',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
-                }}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </>
+      {typeMenuAnchor && (
+        <AnchoredMenu anchor={typeMenuAnchor} side="right" onClose={() => setTypeMenuAnchor(null)}>{close => (
+          SET_TYPES.map(t => (
+            <button
+              key={t.value}
+              role="menuitem"
+              className={`anchored-menu-item${set.setType === t.value ? ' is-current' : ''}`}
+              style={{ color: t.color }}
+              onClick={() => { onUpdateType(t.value); close(); }}
+            >
+              {t.label}
+            </button>
+          ))
+        )}</AnchoredMenu>
       )}
     </>
   );

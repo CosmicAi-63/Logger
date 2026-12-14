@@ -44,6 +44,12 @@ A horizontal or 3-column grid separated by subtle 1px `#2D2D2D` borders, sitting
 * **Subtitle/Body:** Muted gray text explaining the module. 
 * **Action Button:** A circular button (dark gray background, lighter gray border) with a simple white `>` arrow, positioned at the bottom right of the card, acting as the entry point to that specific tracker.
 
+### Pressed State
+Everything tappable darkens while your finger is on it: a translucent black wash (`--pressed-wash`) over the button's fill plus slightly dimmed content (`--pressed-dim`). Pressing never lightens. Applies to all buttons globally; tappable `<div>`s opt in with `.pressable`.
+
+### Side Menus
+Compact anchored menus (`AnchoredMenu`): 40px rows, 12px uppercase bold labels, 1px dividers, no accent bar. Always attached to their trigger.
+
 ## 5. Screen Layouts
 
 ### A. The Dashboard (Home)

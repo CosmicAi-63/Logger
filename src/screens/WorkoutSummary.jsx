@@ -44,7 +44,8 @@ export default function WorkoutSummary({ workout, onDone }) {
     return prList;
   }, [workout]);
 
-  // The template in this workout's order, including exercises added during it.
+  // The template in this workout's order, including exercises added during it, with each
+  // exercise's set layout (normal / warm-up / failure / drop) taken from this workout.
   // Template exercises you skipped stay at their old position; nothing is removed.
   const reordered = useMemo(() => {
     const template = workout.templateId && getTemplates().find(t => t.id === workout.templateId);
@@ -52,12 +53,16 @@ export default function WorkoutSummary({ workout, onDone }) {
     const list = [];
     for (const ex of workout.exercises) {
       if (list.some(e => e.exerciseId === ex.exerciseId)) continue;
-      list.push(template.exercises.find(te => te.exerciseId === ex.exerciseId) || {
+      const existing = template.exercises.find(te => te.exerciseId === ex.exerciseId) || {
         exerciseId: ex.exerciseId,
-        defaultSets: ex.sets.length,
         restTimerSeconds: null,
         weightUnit: null,
         barType: null,
+      };
+      list.push({
+        ...existing,
+        defaultSets: ex.sets.length,
+        sets: ex.sets.map(s => ({ setType: s.setType || 'normal' })),
       });
     }
     template.exercises.forEach((te, i) => {

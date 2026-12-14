@@ -5,6 +5,7 @@ import { generateId, formatRelativeTime, formatDate } from '../utils/helpers.js'
 import { shareTemplate, shareAllTemplates } from '../utils/share.js';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import Sheet from '../components/Sheet.jsx';
+import AnchoredMenu from '../components/AnchoredMenu.jsx';
 
 export default function HomeScreen() {
   const { startWorkout, startQuickWorkout, setEditingTemplate, setViewingWorkout, setEditingWorkout, forceUpdate } = useContext(AppContext);
@@ -107,7 +108,9 @@ export default function HomeScreen() {
               </button>
             )}
             <button
-              onClick={() => setShowNewMenu(true)}
+              onClick={e => setShowNewMenu(e.currentTarget)}
+              aria-haspopup="menu"
+              aria-expanded={!!showNewMenu}
               style={{
                 width: 44,
                 height: 44,
@@ -143,6 +146,7 @@ export default function HomeScreen() {
             {templates.map(t => (
               <div
                 key={t.id}
+                className="pressable"
                 onClick={() => setConfirmStart(t)}
                 style={{
                   background: 'var(--surface)',
@@ -476,50 +480,22 @@ export default function HomeScreen() {
       )}
 
       {showNewMenu && (
-        <Sheet onClose={() => setShowNewMenu(false)}>{close => (<>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 16,
-            }}>
-              <h3 style={{
-                fontSize: 14,
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.06em',
-              }}>
-                New Workout
-              </h3>
-              <button onClick={close} style={{
-                color: 'var(--text-muted)',
-                fontSize: 28,
-                lineHeight: 1,
-                padding: 4,
-              }}>
-                &times;
-              </button>
-            </div>
-
-            <button
-              onClick={() => {
-                setShowNewMenu(false);
-                setEditingTemplate({ id: generateId(), name: '', exercises: [], supersets: [] });
-              }}
-              style={MENU_ITEM_STYLE}
-            >
-              <span style={{ fontSize: 16 }}>&#x2B;</span> New Template
-            </button>
-            <button
-              onClick={() => {
-                setShowNewMenu(false);
-                startQuickWorkout();
-              }}
-              style={{ ...MENU_ITEM_STYLE, borderBottom: 'none' }}
-            >
-              <span style={{ fontSize: 16 }}>&#x26A1;</span> Quick Workout
-            </button>
-        </>)}</Sheet>
+        <AnchoredMenu anchor={showNewMenu} onClose={() => setShowNewMenu(false)}>{close => (<>
+          <button
+            role="menuitem"
+            className="anchored-menu-item"
+            onClick={() => close(() => setEditingTemplate({ id: generateId(), name: '', exercises: [], supersets: [] }))}
+          >
+            <span className="anchored-menu-icon">&#x2B;</span> New Template
+          </button>
+          <button
+            role="menuitem"
+            className="anchored-menu-item"
+            onClick={() => close(startQuickWorkout)}
+          >
+            <span className="anchored-menu-icon">&#x26A1;&#xFE0E;</span> Quick Workout
+          </button>
+        </>)}</AnchoredMenu>
       )}
     </div>
   );
