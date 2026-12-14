@@ -77,7 +77,7 @@ Each wireframe maps to a source file with `@` markers for quick lookup.
 │  3 SESSIONS LOGGED              │  ← small label, hidden at 0
 │                                 │
 │  TEMPLATES              ⋮  [+]  │  ← ⋮ → sheet: Share All Templates
-│  ┌─────────────┐ ┌────────────┐ │     + → New Template / Quick Workout
+│  ┌─────────────┐ ┌────────────┐ │     + → side menu (see below)
 │  │ PULL A    ⋮ │ │ LEGS     ⋮ │ │  ← tap card → "Start?" preview → @ActiveWorkout
 │  │ NEVER       │ │ 6 DAYS AGO │ │     ⋮ → Edit Template / Share / Delete
 │  │ 3 EXERCISES │ │ 2 EXERCISES│ │  ← sorted oldest-completed first
@@ -101,6 +101,19 @@ Each wireframe maps to a source file with `@` markers for quick lookup.
 **Empty state:** When no templates exist, show centered icon + "Create your first template".
 
 **Sign-in banner:** Slim one-line bar. Dismissing it with × hides it for good (`wl_signInBannerDismissed` in localStorage); sign-in stays available in Settings.
+
+**+ menu:** Tapping + opens a small context-style menu (`AnchoredMenu`) to the LEFT of the button, top-aligned with it:
+
+```
+        ┌────────────────────┐ ┌───┐
+        │ +  NEW TEMPLATE    │ │ + │
+        │ ⚡ QUICK WORKOUT    │ └───┘
+        └────────────────────┘
+```
+
+Compact: 40px rows, 12px uppercase bold labels, zero radius, 1px border, coral icons. Rows darken while pressed (canonical pressed state). It grows from its top-right corner (scale 0.97 → 1, fade, 250ms) and shrinks/fades out (to 0.99, 150ms); ease `cubic-bezier(0.22, 1, 0.36, 1)`. It stays anchored to the + while the page scrolls. Tapping outside or resizing closes it.
+
+**Side-menu rule (all screens):** every side/context menu is an `AnchoredMenu` anchored to its trigger. It opens on its preferred side, flips sides if there's no room, and opens upward if it would run off the bottom. Used by: Home + (left), set-type popover in @ActiveWorkout and @TemplateEditor (right).
 
 **Tabs:** Switching tabs always opens the new tab scrolled to the top. Minimizing a workout opens the tabs at the top; Resume returns to the workout's previous scroll position.
 
@@ -139,11 +152,11 @@ Each wireframe maps to a source file with `@` markers for quick lookup.
 └─────────────────────────────────┘
 ```
 
-**Set type popover:** Tap the set number to open a `position:fixed`
-popover with Normal (white), Warm-up (yellow), Failure (red),
-Drop Set (green). Same popover UI as @ActiveWorkout.
+**Set type popover:** Tap the set number to open a popover anchored
+to it (scrolls with the page) with Normal (white), Warm-up (yellow),
+Failure (red), Drop Set (green). Same popover UI as @ActiveWorkout.
 
-**⋮ exercise menu:** Slide-up modal with Move Up, Move Down,
+**⋮ exercise menu:** Centered modal (same as @ExerciseMenu) with Move Up, Move Down,
 Replace Exercise, Remove Exercise (red). Move options are
 conditional on position in the list.
 
@@ -242,10 +255,12 @@ Tap set number "1" →
      │ Drop Set     │  ← green text, bold
      └──────────────┘
 
-Popover uses position:fixed, anchored to the
-right of the tapped set number. Dark background
-(#252528), rounded corners, drop shadow.
-Tap outside dismisses.
+Popover is portaled to <body> and absolutely
+positioned in page coordinates, to the right of the
+tapped set number, so it stays anchored to that
+number while the page scrolls (flips above it when
+there's no room below). Surface background, drop
+shadow. Tap outside dismisses.
 ```
 
 When a type is selected, the set number changes:
@@ -283,7 +298,9 @@ Does NOT start on drop sets, on a set followed by a drop set, or mid-superset. N
 
 ```
 ┌─────────────────────────────────┐
-│  DUMBBELL ROW                 × │  ← slide-up modal, no group headers
+│  DUMBBELL ROW                 × │  ← centered modal over a blurred backdrop;
+│                                 │     fades in (opacity + 0.985→1 scale, 220ms),
+│                                 │     fades out (150ms). No group headers.
 │  ↕  MOVE EXERCISE               │  ← opens @MoveExercisesOverlay
 │  ↻  REPLACE EXERCISE            │
 │  ↔  CREATE SUPERSET             │
@@ -344,9 +361,11 @@ Does NOT start on drop sets, on a set followed by a drop set, or mid-superset. N
 │                                 │
 │ ▌EXERCISE ORDER                 │  ← after every template workout. One tap
 │ ▌Use this workout's   [SAVE     │     saves it → "✓ Order saved to Legs".
-│ ▌exercises and order   ORDER]   │     Writes this workout's order and adds
-│ ▌next time…?                    │     exercises you added; template exercises
-│                                 │     you skipped keep their slot (never removed).
+│ ▌exercises and order   ORDER]   │     Writes this workout's order, adds
+│ ▌next time…?                    │     exercises you added, and saves each
+│                                 │     exercise's set types (normal / warm-up /
+│                                 │     failure / drop) from this workout.
+│                                 │     Skipped template exercises keep their slot.
 │  PERSONAL RECORDS 🏆            │
 │  ┌─────────────────────────┐    │
 │  │ Bench Press    135 lbs  │    │
@@ -503,7 +522,7 @@ Fixed bottom, above nav. Auto-dismisses after 5s.
 Centered modal with dark overlay.
 ```
 
-**Modal motion (all centered popups):** @ConfirmDialog, @IncompleteWorkoutDialog, @ExerciseHistory, What's New, Update Available and Update Template all open by scaling 0.96→1 with a fade (250ms). They close by dipping back to 0.96 and fading (150ms), both on `cubic-bezier(0.22, 1, 0.36, 1)` (transitions.dev "Modal open/close"). The close animation is handled by `useModalClose.js`. @ExercisePicker uses the centered-card motion. Bottom sheets (⋮ menus, @ExerciseMenu, Home menus, create exercise, sign-in, legal) use the same motion, scaling from their bottom edge. Inline sheets use `Sheet.jsx`. Backdrop taps and ×/Cancel/Done animate the close; a menu action that navigates or opens something else closes immediately.
+**Modal motion (all centered popups):** @ConfirmDialog, @IncompleteWorkoutDialog, @ExerciseHistory, What's New, Update Available and Update Template all open by scaling 0.96→1 with a fade (250ms). They close by dipping back to 0.96 and fading (150ms), both on `cubic-bezier(0.22, 1, 0.36, 1)` (transitions.dev "Modal open/close"). The close animation is handled by `useModalClose.js`. @ExercisePicker uses the centered-card motion. The exercise ⋮ menus (@ExerciseMenu and the template editor menu) are centered modals with a softer fade (opacity + 0.985 scale, 220ms in, 150ms out). Bottom sheets (Home menus, create exercise, sign-in, legal) use the same motion, scaling from their bottom edge. Inline sheets use `Sheet.jsx`. Backdrop taps and ×/Cancel/Done animate the close; a menu action that navigates or opens something else closes immediately.
 
 **No text selection in popups:** text in any popup can't be selected or long-pressed. Only text fields (search, exercise name, notes) stay selectable.
 

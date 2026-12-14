@@ -44,6 +44,7 @@ Use `@` markers to find screens/components quickly:
 - **@BottomNav** → `src/components/BottomNav.jsx` — 3-tab nav, hidden during active workout
 - **@ExercisePicker** → `src/components/ExercisePicker.jsx` — Centered modal card, search + muscle group chips, toggle-select then Add
 - **@ExerciseMenu** → `src/components/ExerciseMenu.jsx` — Three-dot menu (notes, replace, superset, prefs)
+- **@AnchoredMenu** → `src/components/AnchoredMenu.jsx` — The only side/context menu: + menu, set-type popover
 - **@MoveExercisesOverlay** → `src/components/MoveExercisesOverlay.jsx` — Hold-to-drag compact list for reordering exercises
 - **@RestTimer** → `src/components/RestTimer.jsx` — Circular countdown, skip button
 - **@UndoToast** → `src/components/UndoToast.jsx` — 5s linear-depleting progress bar
@@ -141,7 +142,9 @@ Transform vague tasks into verifiable goals. "Add the rest timer" → "timer sta
 
 - **Center alignment:** All @ActiveWorkout set columns (SET, PREV, LBS, REPS, checkbox) are center-aligned. Inputs show centered `—` as placeholder.
 - **Checkbox visibility:** Only render the checkbox when `weight !== ''` OR `reps !== ''` OR `set.completed`. Empty rows show no checkbox.
-- **Set type popover:** Tap the set number to open a `position:fixed` popover anchored next to it (not inline buttons). All labels bold. Normal=white, Warm-up=yellow, Failure=red, Drop Set=green.
+- **Side menus are always anchored:** Every side/context menu uses @AnchoredMenu — never a bottom sheet, never a screen-fixed float. It lives in page coordinates so it scrolls with its trigger. Placement: opens on its `side` (left or right) of the trigger, flips to the other side if there's no room, clamps inside the screen if neither fits; top-aligned with the trigger, or bottom-aligned (opens upward) if it would run off the bottom. Grows from the corner nearest the trigger (transitions.dev menu recipe: 250ms open from scale 0.97, 150ms close).
+- **Pressed state (canonical):** Every tappable thing darkens while pressed — never lightens. One global rule in `src/index.css` covers every `<button>`, `[role="button"]` and `.pressable` (use `.pressable` on a tappable `<div>`): a `--pressed-wash` black wash over its fill plus `--pressed-dim` brightness. Don't add per-component `:active` background changes. iOS needs the `touchstart` listener in `src/main.jsx`.
+- **Set type popover:** Tap the set number to open an @AnchoredMenu to its right (not inline buttons). All labels bold. Normal=white, Warm-up=yellow, Failure=red, Drop Set=green.
 - **No elapsed timer:** @ActiveWorkout header shows only template name + Finish button.
 - **Ghost text:** Weight/reps inputs pre-fill from last workout via placeholder. Placeholder is `—` when no previous data.
 - **Rest timer:** @RestTimer auto-starts on normal/warmup/failure set check. Does NOT start on drop sets or mid-superset sets.

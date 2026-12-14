@@ -71,7 +71,7 @@ export default function ExerciseMenu({ exercise, settings, onClose: closeNow, on
   ];
 
   return createPortal(
-    <div className={`modal-overlay${closing ? ' is-closing' : ''}`} onClick={onClose}>
+    <div className={`modal-overlay is-centered${closing ? ' is-closing' : ''}`} onClick={onClose}>
       <div className="modal-content" onClick={e => e.stopPropagation()}>
         <div style={{
           display: 'flex',

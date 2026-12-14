@@ -1,4 +1,5 @@
 import { useState, useContext, useCallback, useRef, useEffect } from 'react';
+import AnchoredMenu from '../components/AnchoredMenu.jsx';
 import { AppContext } from '../App.jsx';
 import { getExercises, getPreviousDataForExercise, getSettings, saveActiveWorkout } from '../data/db.js';
 import ExercisePicker from '../components/ExercisePicker.jsx';
@@ -789,8 +790,7 @@ function SetRow({ set, setIdx, exIdx, displayNum, prev, setTypeColor, onUpdateSe
   const [swiping, setSwiping] = useState(false);
   const [swipeX, setSwipeX] = useState(0);
   const startX = useRef(0);
-  const [showTypeMenu, setShowTypeMenu] = useState(false);
-  const [typeMenuPos, setTypeMenuPos] = useState({ top: 0, left: 0 });
+  const [typeMenuAnchor, setTypeMenuAnchor] = useState(null);
   const [showRpe, setShowRpe] = useState(false);
   const weightRef = useRef(null);
   const repsRef = useRef(null);
@@ -896,13 +896,8 @@ function SetRow({ set, setIdx, exIdx, displayNum, prev, setTypeColor, onUpdateSe
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                const rect = e.currentTarget.getBoundingClientRect();
-                const menuWidth = 130;
-                const menuHeight = 176;
-                const left = Math.min(rect.right + 4, window.innerWidth - menuWidth - 8);
-                const top = Math.min(rect.top, window.innerHeight - menuHeight - 8);
-                setTypeMenuPos({ top, left });
-                setShowTypeMenu(!showTypeMenu);
+                const el = e.currentTarget;
+                setTypeMenuAnchor(cur => (cur ? null : el));
               }}
               style={{
                 width: '100%',
@@ -990,50 +985,20 @@ function SetRow({ set, setIdx, exIdx, displayNum, prev, setTypeColor, onUpdateSe
         </div>
       </div>
 
-      {/* Set Type Popover */}
-      {showTypeMenu && (
-        <>
-          <div
-            style={{ position: 'fixed', inset: 0, zIndex: 90 }}
-            onClick={() => setShowTypeMenu(false)}
-          />
-          <div style={{
-            position: 'fixed',
-            top: typeMenuPos.top,
-            left: typeMenuPos.left,
-            zIndex: 100,
-            background: 'var(--surface)',
-            border: '1px solid var(--border)',
-            boxShadow: 'var(--shadow)',
-            padding: 4,
-            display: 'flex',
-            flexDirection: 'column',
-            minWidth: 120,
-          }}>
-            {setTypes.map(t => (
-              <button
-                key={t.value}
-                onClick={() => {
-                  onUpdateSet({ setType: t.value });
-                  setShowTypeMenu(false);
-                }}
-                style={{
-                  padding: '10px 12px',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  color: t.color,
-                  background: set.setType === t.value ? 'var(--highlight)' : 'transparent',
-                  textAlign: 'left',
-                  whiteSpace: 'nowrap',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
-                }}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </>
+      {typeMenuAnchor && (
+        <AnchoredMenu anchor={typeMenuAnchor} side="right" onClose={() => setTypeMenuAnchor(null)}>{close => (
+          setTypes.map(t => (
+            <button
+              key={t.value}
+              role="menuitem"
+              className={`anchored-menu-item${set.setType === t.value ? ' is-current' : ''}`}
+              style={{ color: t.color }}
+              onClick={() => { onUpdateSet({ setType: t.value }); close(); }}
+            >
+              {t.label}
+            </button>
+          ))
+        )}</AnchoredMenu>
       )}
 
       {/* RPE Selector */}
