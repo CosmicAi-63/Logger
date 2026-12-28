@@ -3,10 +3,13 @@ import { AppContext } from '../App.jsx';
 import { getExercises, getWorkouts, saveTemplate, getTemplates } from '../data/db.js';
 import { formatDate, formatDuration } from '../utils/helpers.js';
 import { shareWorkout } from '../utils/share.js';
+import { setLabels } from '../utils/sets.js';
 
-export default function WorkoutSummary({ workout, onDone }) {
+const SET_TYPE_COLORS = { 'warm-up': 'var(--yellow)', failure: 'var(--red)', drop: 'var(--green)' };
+
+export default function WorkoutSummary({ workout, templateLayout, onDone }) {
   const { setEditingWorkout } = useContext(AppContext);
-  const [orderSaved, setOrderSaved] = useState(false);
+  const [templateSaved, setTemplateSaved] = useState(false);
   const allExercises = getExercises();
   const getExName = (id) => allExercises.find(e => e.id === id)?.name || id;
 
@@ -44,36 +47,12 @@ export default function WorkoutSummary({ workout, onDone }) {
     return prList;
   }, [workout]);
 
-  // The template in this workout's order, including exercises added during it, with each
-  // exercise's set layout (normal / warm-up / failure / drop) taken from this workout.
-  // Template exercises you skipped stay at their old position; nothing is removed.
-  const reordered = useMemo(() => {
-    const template = workout.templateId && getTemplates().find(t => t.id === workout.templateId);
-    if (!template) return null;
-    const list = [];
-    for (const ex of workout.exercises) {
-      if (list.some(e => e.exerciseId === ex.exerciseId)) continue;
-      const existing = template.exercises.find(te => te.exerciseId === ex.exerciseId) || {
-        exerciseId: ex.exerciseId,
-        restTimerSeconds: null,
-        weightUnit: null,
-        barType: null,
-      };
-      list.push({
-        ...existing,
-        defaultSets: ex.sets.length,
-        sets: ex.sets.map(s => ({ setType: s.setType || 'normal' })),
-      });
-    }
-    template.exercises.forEach((te, i) => {
-      if (!list.some(e => e.exerciseId === te.exerciseId)) list.splice(Math.min(i, list.length), 0, te);
-    });
-    return { template, list };
-  }, [workout]);
+  const template = templateLayout?.exercises.length > 0
+    && getTemplates().find(t => t.id === workout.templateId);
 
-  const handleSaveOrder = () => {
-    saveTemplate({ ...reordered.template, exercises: reordered.list });
-    setOrderSaved(true);
+  const handleSaveTemplate = () => {
+    saveTemplate({ ...template, ...templateLayout });
+    setTemplateSaved(true);
   };
 
   const completedSets = workout.exercises.reduce((sum, ex) =>
@@ -151,20 +130,20 @@ export default function WorkoutSummary({ workout, onDone }) {
         ))}
       </div>
 
-      {/* Save exercise order back to the template */}
-      {reordered && (
+      {/* Save this workout's exercises and sets back to the template */}
+      {template && (
         <div className="order-card">
-          {orderSaved ? (
-            <div className="order-card-done">✓ Order saved to {reordered.template.name}</div>
+          {templateSaved ? (
+            <div className="order-card-done">✓ {template.name} template saved</div>
           ) : (
             <>
               <div style={{ minWidth: 0 }}>
-                <div className="label" style={{ margin: '0 0 4px', color: 'var(--accent)' }}>Exercise order</div>
+                <div className="label" style={{ margin: '0 0 4px', color: 'var(--accent)' }}>Template</div>
                 <div style={{ fontSize: 14, color: 'var(--text-secondary)' }}>
-                  Use this workout's exercises and order next time you start {reordered.template.name}?
+                  Save this workout's exercises, sets and set types to {template.name}?
                 </div>
               </div>
-              <button className="order-card-btn" onClick={handleSaveOrder}>Save order</button>
+              <button className="order-card-btn" onClick={handleSaveTemplate}>Save template</button>
             </>
           )}
         </div>
@@ -204,7 +183,10 @@ export default function WorkoutSummary({ workout, onDone }) {
       {/* Exercise Breakdown */}
       <div className="label" style={{ marginBottom: 12 }}>Exercises</div>
       <div style={{ marginBottom: 32 }}>
-        {workout.exercises.filter(ex => ex.sets.some(s => s.completed)).map((ex, i) => (
+        {workout.exercises.filter(ex => ex.sets.some(s => s.completed)).map((ex, i) => {
+          const sets = ex.sets.filter(s => s.completed);
+          const labels = setLabels(sets);
+          return (
           <div key={i} style={{
             borderTop: i === 0 ? '1px solid var(--border)' : 'none',
             borderBottom: '1px solid var(--border)',
@@ -219,7 +201,7 @@ export default function WorkoutSummary({ workout, onDone }) {
             }}>
               {getExName(ex.exerciseId)}
             </div>
-            {ex.sets.filter(s => s.completed).map((s, j) => (
+            {sets.map((s, j) => (
               <div key={j} style={{
                 display: 'flex',
                 gap: 8,
@@ -228,13 +210,14 @@ export default function WorkoutSummary({ workout, onDone }) {
                 padding: '2px 0',
                 fontVariantNumeric: 'tabular-nums',
               }}>
-                <span style={{ width: 20, color: 'var(--text-muted)' }}>{j + 1}</span>
+                <span style={{ width: 20, fontWeight: 700, color: SET_TYPE_COLORS[s.setType] || 'var(--text-muted)' }}>{labels[j]}</span>
                 <span>{s.weight || 0} {s.weightUnit || 'lbs'} × {s.reps || 0}</span>
                 {s.rpe && <span style={{ color: 'var(--text-muted)' }}>RPE {s.rpe}</span>}
               </div>
             ))}
           </div>
-        ))}
+          );
+        })}
       </div>
 
       <button

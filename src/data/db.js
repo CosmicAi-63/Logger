@@ -1,5 +1,6 @@
 import builtInExercises from './exercises.js';
 import { syncAfterWrite } from './sync.js';
+import { matchPreviousSets } from '../utils/sets.js';
 
 const KEYS = {
   exercises: 'wl_exercises',
@@ -100,14 +101,13 @@ export function getLastWorkoutForTemplate(templateId) {
   return workouts[0] || null;
 }
 
-export function getPreviousDataForExercise(exerciseId) {
-  const workouts = getWorkouts()
-    .sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt));
-  for (const w of workouts) {
-    const ex = w.exercises.find(e => e.exerciseId === exerciseId);
-    if (ex) return ex.sets;
-  }
-  return null;
+// Previous numbers for each of the given sets, from any workout, matched by set type.
+export function getPreviousSets(exerciseId, sets) {
+  const history = getWorkouts()
+    .sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt))
+    .map(w => w.exercises.find(e => e.exerciseId === exerciseId)?.sets)
+    .filter(Boolean);
+  return matchPreviousSets(sets, history);
 }
 
 export function getPreviousNotesForExercise(exerciseId) {

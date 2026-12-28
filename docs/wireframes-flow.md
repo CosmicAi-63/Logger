@@ -203,6 +203,8 @@ and never reveals delete, even if the finger drifts sideways.
 └─────────────────────────────────┘
 ```
 
+**Previous numbers:** PREV and the faded weight/reps come from the last time you did that exercise in any workout, matched by set type (2nd drop set → last 2nd drop set). Normal and failure sets share numbers. A set you skipped last time uses the last time you did it.
+
 **Center alignment:** Every column (set number, previous, inputs, checkbox) is center-aligned. Inputs have centered placeholder dashes `—`.
 
 **Checkbox rule:** Only renders when `weight !== ''` OR `reps !== ''` OR `set.completed`. Otherwise the space is blank.
@@ -359,13 +361,14 @@ Does NOT start on drop sets, on a set followed by a drop set, or mid-superset. N
 │  │Duration│Exercises│ Sets  │   │
 │  └────────┴────────┴────────┘   │
 │                                 │
-│ ▌EXERCISE ORDER                 │  ← after every template workout. One tap
-│ ▌Use this workout's   [SAVE     │     saves it → "✓ Order saved to Legs".
-│ ▌exercises and order   ORDER]   │     Writes this workout's order, adds
-│ ▌next time…?                    │     exercises you added, and saves each
-│                                 │     exercise's set types (normal / warm-up /
-│                                 │     failure / drop) from this workout.
-│                                 │     Skipped template exercises keep their slot.
+│ ▌TEMPLATE                       │  ← after every template workout. Nothing is
+│ ▌Save this workout's  [SAVE     │     saved to the template without this tap
+│ ▌exercises, sets and   TEMPLATE]│     → "✓ Legs template saved".
+│ ▌set types to Legs?             │     The template then matches the workout:
+│                                 │     exercises (added / removed / replaced),
+│                                 │     order, set count and types, rest timer,
+│                                 │     unit, bar and supersets. Sets dropped by
+│                                 │     "Skip Incomplete" stay in the template.
 │  PERSONAL RECORDS 🏆            │
 │  ┌─────────────────────────┐    │
 │  │ Bench Press    135 lbs  │    │
@@ -374,8 +377,8 @@ Does NOT start on drop sets, on a set followed by a drop set, or mid-superset. N
 │  EXERCISES                      │
 │  ┌─────────────────────────┐    │
 │  │ Flat Barbell Bench Press│    │
-│  │ 1. 135 lbs × 10        │    │
-│  │ 2. 135 lbs × 8         │    │
+│  │ 1  135 lbs × 10        │    │  ← W / F / D in their set-type color;
+│  │ D  95 lbs × 8          │    │     drop sets don't use up a number
 │  └─────────────────────────┘    │
 │                                 │
 │  [          Done          ]     │  ← purple CTA

@@ -3,6 +3,7 @@ import { AppContext } from '../App.jsx';
 import { getExercises } from '../data/db.js';
 import { formatDate, formatDuration } from '../utils/helpers.js';
 import { shareWorkout } from '../utils/share.js';
+import { setLabels } from '../utils/sets.js';
 
 export default function WorkoutDetail({ workout, onBack }) {
   const { setEditingWorkout } = useContext(AppContext);
@@ -125,6 +126,7 @@ export default function WorkoutDetail({ workout, onBack }) {
                 const hasRpe = completedSets.some(s => s.rpe);
                 const gridCols = hasRpe ? '32px 1fr 1fr auto' : '32px 1fr 1fr';
                 const typeColors = { normal: 'var(--text)', 'warm-up': 'var(--yellow)', failure: 'var(--red)', drop: 'var(--green)' };
+                const labels = setLabels(completedSets);
                 return (
                   <>
                     <div style={{ display: 'grid', gridTemplateColumns: gridCols, gap: 8, padding: '4px 0' }}>
@@ -143,7 +145,7 @@ export default function WorkoutDetail({ workout, onBack }) {
                         fontVariantNumeric: 'tabular-nums',
                       }}>
                         <span style={{ color: typeColors[s.setType] || 'var(--text)', fontWeight: 700 }}>
-                          {s.setType === 'warm-up' ? 'W' : s.setType === 'failure' ? 'F' : s.setType === 'drop' ? 'D' : (s.setNumber || j + 1)}
+                          {labels[j]}
                         </span>
                         <span>{s.weight || 0} {s.weightUnit || 'lbs'}</span>
                         <span>{s.reps || 0}</span>

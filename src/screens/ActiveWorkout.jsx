@@ -1,7 +1,7 @@
 import { useState, useContext, useCallback, useRef, useEffect } from 'react';
 import AnchoredMenu from '../components/AnchoredMenu.jsx';
 import { AppContext } from '../App.jsx';
-import { getExercises, getPreviousDataForExercise, getSettings, saveActiveWorkout } from '../data/db.js';
+import { getExercises, getPreviousSets, getSettings, saveActiveWorkout } from '../data/db.js';
 import ExercisePicker from '../components/ExercisePicker.jsx';
 import RestTimer from '../components/RestTimer.jsx';
 import UndoToast from '../components/UndoToast.jsx';
@@ -141,8 +141,7 @@ export default function ActiveWorkout() {
 
     const updates = { completed: nowComplete };
     if (nowComplete) {
-      const prevData = getPreviousDataForExercise(ex.exerciseId);
-      const prev = prevData?.[setIdx];
+      const prev = getPreviousSets(ex.exerciseId, ex.sets)[setIdx];
       if (set.weight === '' && prev?.weight) updates.weight = prev.weight;
       if (set.reps === '' && prev?.reps) updates.reps = prev.reps;
     }
@@ -409,7 +408,7 @@ export default function ActiveWorkout() {
       {/* Exercise Cards */}
       <div style={{ padding: '16px 16px', display: 'flex', flexDirection: 'column', gap: 24 }}>
         {workout.exercises.map((ex, exIdx) => {
-          const prevData = getPreviousDataForExercise(ex.exerciseId);
+          const prevSets = getPreviousSets(ex.exerciseId, ex.sets);
           const isSupersetMember = workout.supersets?.some(ss => ss.exerciseIds.includes(ex.exerciseId));
           const supersetGroup = workout.supersets?.find(ss => ss.exerciseIds.includes(ex.exerciseId));
           const isFirstInSuperset = supersetGroup?.exerciseIds[0] === ex.exerciseId;
@@ -513,7 +512,7 @@ export default function ActiveWorkout() {
                         const isDrop = set.setType === 'drop';
                         if (!isDrop) mainSetNum++;
                         const displayNum = mainSetNum;
-                        const prev = prevData?.[setIdx];
+                        const prev = prevSets[setIdx];
                         const setTypeColors = {
                           normal: 'var(--text)',
                           'warm-up': 'var(--yellow)',
@@ -691,20 +690,18 @@ export default function ActiveWorkout() {
               setShowIncompleteDialog(false);
               const modified = {
                 ...workout,
-                exercises: workout.exercises.map(ex => ({
-                  ...ex,
-                  sets: ex.sets.map((s, i) => {
-                    if (s.completed) return s;
-                    const prevData = getPreviousDataForExercise(ex.exerciseId);
-                    const prev = prevData?.[i];
-                    return {
+                exercises: workout.exercises.map(ex => {
+                  const prevSets = getPreviousSets(ex.exerciseId, ex.sets);
+                  return {
+                    ...ex,
+                    sets: ex.sets.map((s, i) => s.completed ? s : {
                       ...s,
-                      weight: s.weight !== '' ? s.weight : (prev?.weight ?? ''),
-                      reps: s.reps !== '' ? s.reps : (prev?.reps ?? ''),
+                      weight: s.weight !== '' ? s.weight : (prevSets[i]?.weight ?? ''),
+                      reps: s.reps !== '' ? s.reps : (prevSets[i]?.reps ?? ''),
                       completed: true,
-                    };
-                  }),
-                })),
+                    }),
+                  };
+                }),
               };
               finishWorkout(modified);
             }}
@@ -768,8 +765,7 @@ export default function ActiveWorkout() {
         const ex = workout.exercises[numericTarget.exIdx];
         const set = ex?.sets[numericTarget.setIdx];
         if (!set) return null;
-        const prevData = getPreviousDataForExercise(ex.exerciseId);
-        const prev = prevData?.[numericTarget.setIdx];
+        const prev = getPreviousSets(ex.exerciseId, ex.sets)[numericTarget.setIdx];
         const field = numericTarget.field;
         return (
           <NumericInputModal
