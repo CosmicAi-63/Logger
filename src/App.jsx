@@ -1,6 +1,6 @@
 import { useState, useCallback, createContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { generateId } from './utils/helpers.js';
-import { templateLayoutFromWorkout } from './utils/sets.js';
+import { sameSetLayout, templateLayoutFromWorkout } from './utils/sets.js';
 import { decodeShareUrl, decodeTemplateUrl, decodeAllTemplatesUrl } from './utils/share.js';
 import {
   getSettings,
@@ -273,8 +273,8 @@ export default function App() {
     syncing,
   };
 
-  // 1. Completed workout summary (no nav)
-  if (completedWorkout) {
+  // 1. Completed workout summary (no nav) — Edit Workout opens the editor (4) over it
+  if (completedWorkout && !editingWorkout) {
     return (
       <AppContext.Provider value={ctx}>
         <PullToRefresh>
@@ -328,7 +328,11 @@ export default function App() {
             workout={editingWorkout}
             onSave={(updated) => {
               if (viewingWorkout?.id === updated.id) setViewingWorkout(updated);
-              if (completedWorkout?.id === updated.id) setCompletedWorkout(updated);
+              if (completedWorkout?.id === updated.id) {
+                // The editor asked about the template itself; don't offer to save the old sets.
+                if (!sameSetLayout(completedWorkout, updated)) setCompletedLayout(null);
+                setCompletedWorkout(updated);
+              }
               setEditingWorkout(null);
               forceUpdate(n => n + 1);
             }}

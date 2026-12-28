@@ -154,7 +154,7 @@ Transform vague tasks into verifiable goals. "Add the rest timer" → "timer sta
 - **Undo toasts:** @UndoToast — 5-second linear-depleting progress bar. Appears on: set delete, exercise replace.
 - **Notes lifecycle:** Regular notes appear on the *next* workout only, then archive to history. Sticky notes persist forever.
 - **PR detection:** @WorkoutSummary tracks new max weight or max reps per exercise across all workouts.
-- **Incomplete sets on finish:** Tapping Finish with unchecked sets shows @IncompleteWorkoutDialog with three options: "Complete All & Finish" (fills remaining with previous data), "Skip Incomplete" (drops unchecked sets), or "Go Back". If all sets are checked, shows the standard @ConfirmDialog.
+- **Incomplete sets on finish:** Tapping Finish with unchecked sets shows @IncompleteWorkoutDialog with three options: "Complete All & Finish" (fills remaining with previous data; sets with no numbers to fill are left out, never recorded as 0 × 0), "Skip Incomplete" (drops unchecked sets), or "Go Back". If all sets are checked, shows the standard @ConfirmDialog.
 
 ## Out of Scope (v1)
 

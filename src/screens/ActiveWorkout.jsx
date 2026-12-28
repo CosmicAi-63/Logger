@@ -12,6 +12,7 @@ import NumericInputModal from '../components/NumericInputModal.jsx';
 import ExerciseHistory from '../components/ExerciseHistory.jsx';
 import MoveExercisesOverlay from '../components/MoveExercisesOverlay.jsx';
 import { moveItem } from '../utils/reorder.js';
+import { completeAllSets } from '../utils/sets.js';
 import RiseNumber from '../components/RiseNumber.jsx';
 
 const LONG_PRESS_MS = 250;
@@ -690,18 +691,9 @@ export default function ActiveWorkout() {
               setShowIncompleteDialog(false);
               const modified = {
                 ...workout,
-                exercises: workout.exercises.map(ex => {
-                  const prevSets = getPreviousSets(ex.exerciseId, ex.sets);
-                  return {
-                    ...ex,
-                    sets: ex.sets.map((s, i) => s.completed ? s : {
-                      ...s,
-                      weight: s.weight !== '' ? s.weight : (prevSets[i]?.weight ?? ''),
-                      reps: s.reps !== '' ? s.reps : (prevSets[i]?.reps ?? ''),
-                      completed: true,
-                    }),
-                  };
-                }),
+                exercises: workout.exercises
+                  .map(ex => ({ ...ex, sets: completeAllSets(ex.sets, getPreviousSets(ex.exerciseId, ex.sets)) }))
+                  .filter(ex => ex.sets.length > 0),
               };
               finishWorkout(modified);
             }}
