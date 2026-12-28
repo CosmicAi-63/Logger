@@ -5,9 +5,11 @@ const hintGroup = (set) => {
   return type === 'failure' ? 'normal' : type;
 };
 
+const hasNumbers = (set) => Number(set.weight) > 0 || Number(set.reps) > 0;
+
 // Previous numbers for each set: the 2nd drop set gets the last 2nd drop set, and so on.
 // history is this exercise's past set lists, newest first. If the newest is missing a set
-// (you skipped it that day), the hint comes from the last time you did that set.
+// (you skipped it that day) or has it as 0 × 0, the hint comes from the last time you did it.
 export function matchPreviousSets(sets, history) {
   const seen = {};
   return sets.map(set => {
@@ -15,10 +17,29 @@ export function matchPreviousSets(sets, history) {
     const nth = seen[group] = (seen[group] ?? -1) + 1;
     for (const past of history) {
       const match = past.filter(s => s.completed !== false && hintGroup(s) === group)[nth];
-      if (match) return match;
+      if (match && hasNumbers(match)) return match;
     }
     return null;
   });
+}
+
+// "Complete All": check every open set, using its hint where nothing was typed. Open sets
+// with no numbers at all are left out rather than recorded as 0 × 0.
+export function completeAllSets(sets, prevSets) {
+  return sets
+    .map((s, i) => s.completed ? s : {
+      ...s,
+      weight: s.weight !== '' ? s.weight : (prevSets[i]?.weight ?? ''),
+      reps: s.reps !== '' ? s.reps : (prevSets[i]?.reps ?? ''),
+    })
+    .filter(s => s.completed || hasNumbers(s))
+    .map(s => ({ ...s, completed: true }));
+}
+
+// Whether two versions of a workout have the same exercises and set types, in order.
+export function sameSetLayout(a, b) {
+  const key = w => JSON.stringify(w.exercises.map(ex => [ex.exerciseId, ex.sets.map(s => s.setType || 'normal')]));
+  return key(a) === key(b);
 }
 
 // The template fields that make the next workout open exactly like this one.

@@ -559,7 +559,8 @@ Closes via ×, backdrop tap or Escape.
 │  What would you like to do?     │
 │                                 │
 │  [ Complete All & Finish ]      │  ← primary (accent), fills
-│                                 │     remaining with prev data
+│                                 │     remaining with prev data; sets with
+│                                 │     nothing to fill are left out
 │  [    Skip Incomplete    ]      │  ← secondary (bordered), saves
 │                                 │     only completed sets
 │        Go Back                  │  ← text-only, returns to workout

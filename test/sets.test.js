@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { matchPreviousSets, setLabels, templateLayoutFromWorkout } from '../src/utils/sets.js';
+import { completeAllSets, matchPreviousSets, sameSetLayout, setLabels, templateLayoutFromWorkout } from '../src/utils/sets.js';
 
 const set = (setType, weight, extra = {}) => ({ setType, weight, reps: 10, completed: true, ...extra });
 const weights = (sets, history) => matchPreviousSets(sets, history).map(s => s?.weight ?? null);
@@ -18,6 +18,28 @@ test('failure and normal sets share previous numbers', () => {
 test('a set skipped last time uses the last time it was done', () => {
   const history = [[set('normal', 100), set('normal', 999, { completed: false })], [set('normal', 90), set('normal', 95), set('drop', 60)]];
   assert.deepEqual(weights([set('normal'), set('normal'), set('drop')], history), [100, 95, 60]);
+});
+
+test('a set recorded as 0 × 0 gives no hint', () => {
+  const empty = set('normal', 0, { reps: 0 });
+  assert.deepEqual(weights([set('normal'), set('normal')], [[empty, empty], [set('normal', 90)]]), [90, null]);
+});
+
+test('complete all fills hints, keeps typed numbers, and leaves out sets with none', () => {
+  const open = (weight, reps) => ({ setType: 'normal', weight, reps, completed: false });
+  const checkedEmpty = { setType: 'normal', weight: '', reps: '', completed: true };
+  const done = completeAllSets(
+    [open('', ''), open('50', ''), open('', '12'), open('', ''), checkedEmpty],
+    [{ weight: 100, reps: 8 }, { weight: 40, reps: 6 }, null, null, null],
+  );
+  assert.deepEqual(done.map(s => [s.weight, s.reps, s.completed]), [[100, 8, true], ['50', 6, true], ['', '12', true], ['', '', true]]);
+});
+
+test('same layout ignores numbers but not set types or count', () => {
+  const w = (...sets) => ({ exercises: [{ exerciseId: 'a', sets }] });
+  assert.equal(sameSetLayout(w(set('normal', 1)), w(set('normal', 2))), true);
+  assert.equal(sameSetLayout(w(set('normal', 1)), w(set('drop', 1))), false);
+  assert.equal(sameSetLayout(w(set('normal', 1)), w(set('normal', 1), set('normal', 1))), false);
 });
 
 test('layout keeps sets, types, order and settings, and drops removed exercises', () => {
