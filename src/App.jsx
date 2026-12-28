@@ -1,5 +1,6 @@
 import { useState, useCallback, createContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { generateId } from './utils/helpers.js';
+import { templateLayoutFromWorkout } from './utils/sets.js';
 import { decodeShareUrl, decodeTemplateUrl, decodeAllTemplatesUrl } from './utils/share.js';
 import {
   getSettings,
@@ -36,6 +37,7 @@ export default function App() {
   const [screen, setScreen] = useState('home');
   const [activeWorkout, setActiveWorkout] = useState(() => getActiveWorkout());
   const [completedWorkout, setCompletedWorkout] = useState(null);
+  const [completedLayout, setCompletedLayout] = useState(null);
   const [editingTemplate, setEditingTemplate] = useState(null);
   const [viewingWorkout, setViewingWorkout] = useState(null);
   const [editingWorkout, setEditingWorkout] = useState(null);
@@ -213,6 +215,7 @@ export default function App() {
         ...ex,
         sets: ex.sets.map(s => ({
           ...s,
+          weightUnit: ex.weightUnit || s.weightUnit,
           weight: Number(s.weight) || 0,
           reps: Number(s.reps) || 0,
         })),
@@ -229,6 +232,10 @@ export default function App() {
       template.lastCompletedAt = now;
       saveTemplate(template);
     }
+    // From activeWorkout, not w: "Skip Incomplete" has already dropped unchecked sets from w.
+    setCompletedLayout(template
+      ? templateLayoutFromWorkout(activeWorkout, template, getSettings().defaultWeightUnit)
+      : null);
 
     clearActiveWorkout();
     setCompletedWorkout(completed);
@@ -273,7 +280,8 @@ export default function App() {
         <PullToRefresh>
           <WorkoutSummary
             workout={completedWorkout}
-            onDone={() => { setCompletedWorkout(null); setScreen('home'); }}
+            templateLayout={completedLayout}
+            onDone={() => { setCompletedWorkout(null); setCompletedLayout(null); setScreen('home'); }}
           />
         </PullToRefresh>
       </AppContext.Provider>

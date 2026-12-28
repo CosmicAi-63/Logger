@@ -146,7 +146,8 @@ Transform vague tasks into verifiable goals. "Add the rest timer" → "timer sta
 - **Pressed state (canonical):** Every tappable thing darkens while pressed — never lightens. One global rule in `src/index.css` covers every `<button>`, `[role="button"]` and `.pressable` (use `.pressable` on a tappable `<div>`): a `--pressed-wash` black wash over its fill plus `--pressed-dim` brightness. Don't add per-component `:active` background changes. iOS needs the `touchstart` listener in `src/main.jsx`.
 - **Set type popover:** Tap the set number to open an @AnchoredMenu to its right (not inline buttons). All labels bold. Normal=white, Warm-up=yellow, Failure=red, Drop Set=green.
 - **No elapsed timer:** @ActiveWorkout header shows only template name + Finish button.
-- **Ghost text:** Weight/reps inputs pre-fill from last workout via placeholder. Placeholder is `—` when no previous data.
+- **Ghost text:** Weight/reps inputs pre-fill via placeholder from the last time the exercise was done in any workout, matched by set type, not row (`src/utils/sets.js`). Normal and failure share numbers. Placeholder is `—` when no previous data.
+- **Saving to the template:** Finishing never changes the template's layout. Only "Save template" on @WorkoutSummary does, and it saves everything: exercises, order, sets, set types, rest timer, unit, bar, supersets. Sets dropped by "Skip Incomplete" stay in the template.
 - **Rest timer:** @RestTimer auto-starts on normal/warmup/failure set check. Does NOT start on drop sets or mid-superset sets.
 - **Template sort order:** Oldest-completed-first. "Never completed" goes to top.
 - **Template creation flow:** @TemplateEditor auto-opens @ExercisePicker on new template. Back arrow (not "Cancel" text). No card borders on exercise rows.

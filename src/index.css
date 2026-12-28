@@ -509,7 +509,7 @@ a {
   color: var(--text-muted);
 }
 
-/* Workout summary: save the new exercise order back to the template. */
+/* Workout summary: save the exercises and sets back to the template. */
 .order-card {
   display: flex;
   align-items: center;

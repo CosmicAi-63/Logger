@@ -193,7 +193,7 @@ Shown after finishing a workout:
 - Total duration
 - List of exercises completed with weight and reps per set
 - Number of PRs hit (personal records — new max weight or max reps for any exercise)
-- If exercise order was changed during the workout: "Exercise order was changed. Save new order to template?" — toggle or button, **defaults to NO**
+- "Save template" button after a template workout: saves its exercises, order, sets and set types to the template. **Never saves automatically**
 - "Done" button returns to home screen
 
 ---
@@ -361,6 +361,7 @@ Organized by muscle group. This is the baseline library — kept focused, not ex
     {
       "exerciseId": "uuid",
       "defaultSets": 3,
+      "sets": [{ "setType": "normal" }, { "setType": "normal" }, { "setType": "drop" }],
       "restTimerSeconds": 120,
       "weightUnit": "lbs",
       "barType": "olympic_45"
